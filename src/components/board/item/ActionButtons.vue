@@ -63,8 +63,6 @@
   .icon-more {
     opacity: 0;
     cursor: pointer;
-    -webkit-transition: opacity .3s;
-    transition: opacity .3s;
   }
 
   .icon-more i {

@@ -301,43 +301,42 @@
     }
   }
 
-  .item-div {
-    display: flex;
-    padding-right: 7px;
-
-    &:hover {
-      .end-controls > * {
-        opacity: 1;
-        transition: opacity .3s;
-      }
-    }
-
-    .end-controls {
-      display: flex;
-      align-items: center;
-      margin-left: auto;
-      gap: 0.5rem;
-
-      & > * {
-        opacity: 0;
-      }
-    }
-  }
-
   .item {
     border-bottom: 1px solid var(--border-light);
     position: relative;
     padding: 9px 0;
     min-height: 40px;
     -webkit-border-radius: 3px;
+    border-radius: 3px;
     transition: background-color 0.3s ease, border-color 0.3s ease;
 
     &:hover {
       background-color: var(--bg-hover);
+
+      .item-div .end-controls > * {
+        opacity: 1;
+        transition: opacity .3s;
+      }
     }
 
     &.doneItem {
       opacity: var(--opacity-done);
+    }
+
+    .item-div {
+      display: flex;
+      padding-right: 7px;
+
+      .end-controls {
+        display: flex;
+        align-items: center;
+        margin-left: auto;
+        gap: 0.5rem;
+
+        & > * {
+          opacity: 0;
+        }
+      }
     }
   }
 

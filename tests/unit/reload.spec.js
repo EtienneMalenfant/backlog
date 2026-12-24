@@ -217,6 +217,27 @@ describe('reload store module', () => {
     expect(store.state.boards.activeBoard.id).to.equal('a');
   });
 
+  const moves = {
+    itemsOrderChanged: (moved) => ({ boardId: 'a', moved }),
+    changeBoardsOrder: (moved) => moved,
+  };
+  Object.entries(moves).forEach(([action, payload]) => {
+    it(`${action} cancelled on a deleted board leaves it active`, async () => {
+      file.boards.shift();
+      pending();
+
+      await store.dispatch(action, payload({ oldIndex: 0, newIndex: 1 }));
+
+      expect(writes).to.deep.equal([]);
+      expect(ids(store.state.boards.boardsList)).to.deep.equal(['b']);
+      expect(store.state.boards.activeBoard.id).to.equal('a');
+      expect(store.state.reload.isPending).to.equal(true);
+
+      expect(await refresh('a')).to.equal('b');
+      expect(store.state.reload.isPending).to.equal(false);
+    });
+  });
+
   it('does not let typed new-item text block later moves', async () => {
     const moved = { oldIndex: 0, newIndex: 1 };
     busy('newItem');

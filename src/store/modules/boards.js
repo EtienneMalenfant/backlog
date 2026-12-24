@@ -29,6 +29,15 @@ function missingEditedItems(busy, boardId, shown, fetched) {
     .filter(({item}) => editedIds.includes(item.id) && !fetched.some((i) => i.id === item.id));
 }
 
+// A cancelled move never changes the active board. If the current one was deleted,
+// the reload stays pending, for the screen to refresh and redirect.
+async function refreshAfterCancelledMove({dispatch, rootState}, currentBoardId) {
+  await dispatch("fetchBoards");
+  if (rootState.boards.boardsList.some((board) => board.id === currentBoardId)) {
+    await dispatch("refreshFromDatabase", currentBoardId);
+  }
+}
+
 const mutations = {
   SET_ACTIVE_BOARD(state, board) {
     if (!board) {
@@ -76,7 +85,7 @@ const actions = {
   async changeBoardsOrder({dispatch, state, rootState}, moved) {
     // positions from an outdated list would move the wrong board
     if (rootState.reload.isPending) {
-      await dispatch("refreshFromDatabase", state.activeBoard.id);
+      await refreshAfterCancelledMove({dispatch, rootState}, state.activeBoard.id);
       return;
     }
     await boardsRepository.changeBoardsOrder(moved);
@@ -114,7 +123,7 @@ const actions = {
   async itemsOrderChanged({dispatch, rootState}, {moved, boardId}) {
     // positions from an outdated list would move the wrong item
     if (rootState.reload.isPending) {
-      await dispatch("refreshFromDatabase", boardId);
+      await refreshAfterCancelledMove({dispatch, rootState}, boardId);
       return;
     }
     await boardsRepository.changeItemsOrder(boardId, moved);

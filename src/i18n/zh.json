@@ -36,6 +36,11 @@
     "close": "关闭",
     "ok": "完成"
   },
+  "database": {
+    "board_missing": "未保存：此面板已在另一台电脑上删除。",
+    "file_unavailable": "未保存：数据文件缺失、无法读取或无法写入。请稍后重试。",
+    "startup_unavailable": "Backlog 无法读取数据文件，因此无法启动。文件未被更改。请确认共享文件夹可用且文件已完成同步，然后重试。"
+  },
   "item": {
     "created": "创建于",
     "days_ago": "天前",

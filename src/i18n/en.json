@@ -37,6 +37,8 @@
     "ok": "OK"
   },
   "database": {
+    "board_missing": "Not saved: this board was deleted on another computer.",
+    "file_unavailable": "Not saved: the backlog file is missing, unreadable or can't be written. Try again in a moment.",
     "startup_unavailable": "Backlog can't read its data file, so it can't start. The file was not changed. Check that the shared folder is available and the file has finished syncing, then try again."
   },
   "item": {

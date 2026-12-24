@@ -1,5 +1,5 @@
 <template>
-  <form action="#" v-on:submit.prevent="submitNewItem" class="new-item-input">
+  <form action="#" v-on:submit.prevent class="new-item-input">
     <Transition name="fade">
       <EmojiPicker @addEmoji="addEmoji"
                    @closeEmoji="hideEmoji"
@@ -14,7 +14,6 @@
                :id="'newItem-'+boardId"
                v-model="newItem"
                :placeholder="$t('newItem.add_item')"
-               @on-click="submitNewItem"
                v-shortkey="newItemFocusShortcut"
                @shortkey="focusOnInput"
                @click="trackCaret"
@@ -31,7 +30,8 @@
         </span>
       </span>
       <span class="input-switch">
-        <i-switch :value="prependNewItem"
+        <i-switch :key="failedSaves"
+                  :value="prependNewItem"
                   @on-change="prependNewItemChange"
                   size="large"
         >
@@ -77,9 +77,21 @@
       this.focusOnInput();
       this.$bus.$on('focusOnAddItem', this.focusOnInput);
     },
+    beforeDestroy () {
+      this.setBusy(false);
+    },
+    watch: {
+      newItem (text) {
+        this.setBusy(text !== '');
+      }
+    },
     computed: {
       boardId () {
         return this.$route.params.boardId;
+      },
+      // redraws the switch with the saved value after a failed save
+      failedSaves () {
+        return this.$store.state.reload.failedSaves;
       },
       newItemFocusShortcut () {
         return this.$store.state.settings.keyBindings.newItemFocus;
@@ -103,6 +115,9 @@
       }
     },
     methods: {
+      setBusy (value) {
+        this.$store.commit('SET_BUSY', {source: 'newItem', value});
+      },
       trackCaret () {
         this.caretPosition = this.$refs.mainInput.selectionStart;
       },
@@ -153,22 +168,29 @@
           this.focusOnInput();
         });
       },
-      submitNewItem () {
+      async submitNewItem () {
+        if (this.isSubmittingNewItem) {
+          return;
+        }
         if (this.newItem.trim().length === 0) {
           this.newItem = '';
           return;
         }
         this.isSubmittingNewItem = true;
-        const newItemPromise = this.$store.dispatch('addItem', {boardId: this.boardId, newItem: this.newItem});
-        this.$Message.success(this.$t('board.item_added'));
-        this.$store.dispatch('fetchBoardItems', this.boardId);
-        this.newItem = '';
-        this.$nextTick(() => {
+        let addedItem;
+        try {
+          addedItem = await this.$store.dispatch('addItem', {boardId: this.boardId, newItem: this.newItem});
+        } catch (error) {
+          // MainPage shows the message
+          return;
+        } finally {
           this.isSubmittingNewItem = false;
-          newItemPromise.then((newItem) => {
-            this.$emit('itemAdded', newItem);
-          });
-        });
+        }
+        this.newItem = '';
+        this.$Message.success(this.$t('board.item_added'));
+        await this.$store.dispatch('fetchBoardItems', this.boardId);
+        await this.$nextTick();
+        this.$emit('itemAdded', addedItem);
       }
     }
   };

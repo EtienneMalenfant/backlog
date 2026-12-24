@@ -19,7 +19,7 @@ npm run test:unit -- tests/unit/foo.spec.js  # run a single spec (mocha/chai via
 
 `npm run test` is mentioned in the README but does not exist; use `test:unit`.
 
-There is no working test suite at the moment. Both existing specs are leftover scaffolding: `example.spec.js` imports a nonexistent `HelloWorld.vue`, which fails compilation of the whole `npm run test:unit` run, and `electron.spec.js` needs Spectron, which is not installed. Run new specs by path. Lint also has existing `no-unused-vars` errors in `src/background.js` (the devtools installer import).
+Run specs by path: the bare `npm run test:unit` is broken by two leftover scaffolding specs. `example.spec.js` imports a nonexistent `HelloWorld.vue`, which fails compilation of the whole `npm run test:unit` run, and `electron.spec.js` needs Spectron, which is not installed. Specs that import `electron`, directly or not, get `tests/unit/electronStub.js` instead (aliased in `vue.config.js`). Lint also has existing `no-unused-vars` errors in `src/background.js` (the devtools installer import).
 
 ## Architecture
 
@@ -32,14 +32,16 @@ Vue component → Vuex action (src/store/modules) → renderer repository (src/r
   → window.electronAPI (src/preload.js) → ipcMain handler + DB logic (src/io/ipcHandlers.js) → lowdb
 ```
 
-Main-process file and database code lives in `src/io/`. Files in `src/repositories/` are thin async IPC wrappers; the real database logic is all in `src/io/ipcHandlers.js`. Adding a database operation means touching the function and its `ipcMain.handle('db:<boards|items|settings|sync>:<name>')` registration in `ipcHandlers.js`, then `preload.js`, the repository, and the Vuex action.
+Main-process file and database code lives in `src/io/`. Files in `src/repositories/` are thin async IPC wrappers; the real database logic is all in `src/io/ipcHandlers.js`. Adding a database operation means touching the function and its `db:<boards|items|settings|sync>:<name>` registration in `ipcHandlers.js` (`handleSave` if it changes the database, `ipcMain.handle` if it only reads), then `preload.js`, the repository, and the Vuex action.
 
 `src/background.js` is the main-process entry: it initializes the database and registers IPC handlers before creating the frameless window (`TopBar.vue` replaces the native title bar).
 
 ### Persistence
 
 - All app data is one JSON file, `backlog.json` in Electron's `userData` directory, with top-level keys `activeBoard`, `boards` (each with nested `items`), `appSettings` and `syncQueue`. Window bounds are stored separately in `window.json` (`src/io/windowRepository.js`).
-- lowdb (v1, `FileSync`) reads the file once at startup, then serves reads from memory and rewrites the whole file on each `.write()`. External edits to the file are therefore not seen, and are overwritten by the next write, unless `db.read()` is called.
+- lowdb (v1, `FileSync`) reads the file at startup, then serves reads from memory and rewrites the whole file on each `.write()`. `src/io/sharedDatabase.js` wraps it because the file may be shared with another computer: it reloads the file on window focus and before every save if its text changed, then applies the change and writes once. Never call `db.read()`, which creates a missing file and treats a blank one as empty.
+- Channels that change the database must be registered with `handleSave` instead of `ipcMain.handle`, with a synchronous function. It does the reload, the single write and the rollback on failure, and sends `db:reloaded` and `db:saveFailed` to the renderer.
+- After an outside change, `MainPage.vue` refreshes the screen once nothing is being typed or dragged. Components report that with the `SET_BUSY` mutation (`reload` store module).
 - New top-level keys get their defaults through `db.defaults()` in `initDatabase`. This is a shallow merge, so a new key inside `appSettings` is not added for existing users.
 
 ### Renderer state

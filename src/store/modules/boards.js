@@ -76,7 +76,8 @@ const mutations = {
 const actions = {
   async addItem({state}, {boardId, newItem}) {
     const activeBoard = state.boardsList.find((board) => board.id === boardId);
-    if (activeBoard.prependNewItem === true) {
+    // not listed if deleted elsewhere: the save then fails with its own message
+    if (activeBoard && activeBoard.prependNewItem === true) {
       return await boardsRepository.addItemToBegin(boardId, newItem);
     } else {
       return await boardsRepository.addItemToEnd(boardId, newItem);

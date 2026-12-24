@@ -56,8 +56,13 @@
           cancelText: yesRemove,
           content: `<p>${this.$t("menu.you_are_going_to_remove")} <strong>"${this.label}"</strong></p>
                     <p>${this.$t("menu.all_items_will_be_deleted")}</p>`,
-          onCancel: () => {
-            this.$store.dispatch("removeBoard", this.boardId);
+          onCancel: async () => {
+            try {
+              await this.$store.dispatch("removeBoard", this.boardId);
+            } catch (error) {
+              // MainPage shows the message
+              return;
+            }
             this.$store.dispatch("fetchBoards");
             this.$store.dispatch("setFirstBoardAsActiveBoard")
               .then((boardId) => {

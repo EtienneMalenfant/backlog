@@ -22,7 +22,7 @@
       autofocus="autofocus"
       class="ivu-input draftText animated"
       @keyup.esc.native="turnOffEditing"
-      @keydown.enter.exact.native.prevent="saveItem(); turnOffEditing();"
+      @keydown.enter.exact.native.prevent="saveAndClose"
       @keydown.meta.69.native="showEmoji"
       @keydown.ctrl.69.native="showEmoji"
       @click.native="trackCaret"
@@ -34,14 +34,14 @@
     <Button type="primary"
             v-if="isEditing"
             class="ok-edit-btns"
-            @click="saveItem(); turnOffEditing();"
+            @click="saveAndClose"
     >
       {{$t('common.ok')}}
     </Button>
     <button v-if="isEditing"
             style="display:none;"
             v-shortkey="acceptEditShortcut"
-            @shortkey="saveItem(); turnOffEditing();"/>
+            @shortkey="saveAndClose"/>
     <Button
       v-if="isEditing"
       class="ok-edit-btns"
@@ -57,7 +57,8 @@
 
     <div class="item-div"
          v-else>
-      <Checkbox :value="isDone"
+      <Checkbox :key="failedSaves"
+                :value="isDone"
                 @on-change="changeIsDone">
       </Checkbox>
       <span class="item-text"
@@ -119,7 +120,18 @@
     created () {
       this.$bus.$on('finishItemEditing', this.turnOffEditing);
     },
+    beforeDestroy () {
+      this.setBusy(false);
+    },
+    watch: {
+      isEditing (isEditing) {
+        this.setBusy(isEditing && {boardId: this.boardId, itemId: this.itemId});
+      }
+    },
     methods: {
+      setBusy (value) {
+        this.$store.commit('SET_BUSY', {source: `item:${this.itemId}`, value});
+      },
       trackCaret () {
         this.caretPosition = this.$refs.inputEdit.$el.selectionStart;
       },
@@ -160,17 +172,24 @@
           }
         });
       },
-      saveItem () {
+      async saveAndClose () {
         if (this.draftText.trim() === '') {
           this.draftText = '';
+          this.turnOffEditing();
           return;
         }
-        this.$store.dispatch('changeItemVal', {
-          boardId: this.boardId,
-          itemId: this.itemId,
-          newVal: this.draftText
-        });
-        this.$store.dispatch('fetchBoardItems', this.boardId);
+        try {
+          await this.$store.dispatch('changeItemVal', {
+            boardId: this.boardId,
+            itemId: this.itemId,
+            newVal: this.draftText
+          });
+        } catch (error) {
+          // MainPage shows the message
+          return;
+        }
+        await this.$store.dispatch('fetchBoardItems', this.boardId);
+        this.turnOffEditing();
       },
       editItem () {
         this.draftText = this.text;
@@ -192,11 +211,16 @@
         this.$store.dispatch('fetchBoards');
         this.$bus.$emit('focusOnAddItem');
       },
-      removeItem () {
-        this.$store.dispatch('removeItem', {
-          boardId: this.boardId,
-          itemId: this.itemId
-        });
+      async removeItem () {
+        try {
+          await this.$store.dispatch('removeItem', {
+            boardId: this.boardId,
+            itemId: this.itemId
+          });
+        } catch (error) {
+          // MainPage shows the message
+          return;
+        }
         this.$store.dispatch('fetchBoardItems', this.boardId);
         this.$bus.$emit('focusOnAddItem');
         this.$Message.success(this.$t('board.item_removed'));
@@ -237,6 +261,10 @@
       },
       cancelEditShortcut () {
         return this.$store.state.settings.keyBindings.cancelItemChange;
+      },
+      // redraws the checkbox with the saved value after a failed save
+      failedSaves () {
+        return this.$store.state.reload.failedSaves;
       },
       isFiltered () {
         return this.$store.state.boards.findItem.itemText.length > 0;

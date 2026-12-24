@@ -291,6 +291,16 @@ describe('reload store module', () => {
     });
   });
 
+  it('asks to save an item whose board is no longer listed, so that the save fails visibly', async () => {
+    file.boards.shift();
+    await store.dispatch('fetchBoards');
+    window.electronAPI.db.boards.addItemToEnd = async (boardId, text) => { writes.push([boardId, text]); };
+
+    await store.dispatch('addItem', { boardId: 'a', newItem: 'milk' });
+
+    expect(writes).to.deep.equal([['a', 'milk']]);
+  });
+
   it('does not let typed new-item text block later moves', async () => {
     const moved = { oldIndex: 0, newIndex: 1 };
     busy('newItem');

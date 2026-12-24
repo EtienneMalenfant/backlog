@@ -36,6 +36,11 @@
     "close": "Zamknij",
     "ok": "OK"
   },
+  "database": {
+    "board_missing": "Nie zapisano: ta tablica została usunięta na innym komputerze.",
+    "file_unavailable": "Nie zapisano: pliku z danymi brakuje albo nie można go odczytać lub zapisać. Spróbuj ponownie za chwilę.",
+    "startup_unavailable": "Backlog nie może odczytać pliku z danymi, więc nie może się uruchomić. Plik nie został zmieniony. Sprawdź, czy folder współdzielony jest dostępny i czy synchronizacja pliku się zakończyła, a potem spróbuj ponownie."
+  },
   "item": {
     "created": "Utworzone",
     "days_ago": "dni temu",

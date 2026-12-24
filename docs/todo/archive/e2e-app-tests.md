@@ -1,6 +1,6 @@
 # App tests that drive the real Electron app
 
-Status: to do, on its own branch after `feature/live-reload-backlog-json`.
+Status: completed on 2026-12-24. See "Trying changes in the real app" in `CLAUDE.md`.
 
 ## Why
 

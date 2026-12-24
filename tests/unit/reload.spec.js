@@ -354,6 +354,34 @@ describe('reload store module', () => {
     expect(writes).to.deep.equal([['a', 'milk']]);
   });
 
+  it('adds to the top after a board reorder and a switch to Head', async () => {
+    const added = [];
+    const add = (end) => async (boardId, text) => { added.push([end, boardId, text]); };
+    Object.assign(window.electronAPI.db.boards, {
+      addItemToBegin: add('top'),
+      addItemToEnd: add('bottom'),
+    });
+    window.electronAPI.db.items = { switchPrependNewItem: async () => {} };
+
+    await store.dispatch('changeBoardsOrder', { oldIndex: 0, newIndex: 1 });
+    file.boards.reverse();
+    await store.dispatch('fetchBoards');
+    await store.dispatch('switchPrependNewItem', { boardId: 'a', prependNewItem: true });
+    await store.dispatch('addItem', { boardId: 'a', newItem: 'milk' });
+
+    expect(added).to.deep.equal([['top', 'a', 'milk']]);
+    expect(store.state.boards.activeBoard).to.equal(store.state.boards.boardsList[1]);
+  });
+
+  it('keeps the active board when the fetched list lacks it', async () => {
+    const { activeBoard } = store.state.boards;
+    file.boards.shift();
+
+    await store.dispatch('fetchBoards');
+
+    expect(store.state.boards.activeBoard).to.equal(activeBoard);
+  });
+
   it('does not let typed new-item text block later moves', async () => {
     const moved = { oldIndex: 0, newIndex: 1 };
     busy('newItem');

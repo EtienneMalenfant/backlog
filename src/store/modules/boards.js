@@ -52,6 +52,9 @@ const mutations = {
   },
   SET_BOARDS(state, boardsArray) {
     state.boardsList = boardsArray;
+    // addItem reads the list and the switches change activeBoard: keep them the same object
+    const activeBoard = boardsArray.find((board) => board.id === state.activeBoard.id);
+    state.activeBoard = activeBoard || state.activeBoard;
   },
   SET_FIND_ITEM_TEXT(state, val) {
     state.findItem.itemText = val;
@@ -120,8 +123,8 @@ const actions = {
   },
   async fetchBoards({commit, rootState}) {
     const list = await boardsRepository.getList();
-    // as in fetchBoardItems
-    if (rootState.reload.busy.dragBoards) {
+    // as in fetchBoardItems; a new showDone of the active board also changes the items shown
+    if (rootState.reload.busy.dragBoards || rootState.reload.busy.dragItems) {
       commit("SET_RELOAD_PENDING", true);
       return;
     }

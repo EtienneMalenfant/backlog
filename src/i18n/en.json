@@ -36,6 +36,9 @@
     "close": "Close",
     "ok": "OK"
   },
+  "database": {
+    "startup_unavailable": "Backlog can't read its data file, so it can't start. The file was not changed. Check that the shared folder is available and the file has finished syncing, then try again."
+  },
   "item": {
     "created": "Created",
     "days_ago": "days ago",

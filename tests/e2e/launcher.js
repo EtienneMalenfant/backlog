@@ -77,12 +77,13 @@ function limit(promise, ms, message) {
 
 const openRuns = new Set();
 
-function killApp({ electronApp }) {
+function killApp({ appProcess }) {
+  if (!appProcess) return;
   try {
     // the whole process group
-    process.kill(-electronApp.process().pid, 'SIGKILL');
+    process.kill(-appProcess.pid, 'SIGKILL');
   } catch (error) {
-    // already ended, or never started
+    // already ended
   }
 }
 
@@ -119,10 +120,32 @@ function untrackRun(run) {
   }
 }
 
+function hasExited({ appProcess: { exitCode, signalCode } }) {
+  return exitCode !== null || signalCode !== null;
+}
+
+// Not Playwright's close(), which hides the errors thrown while the app closes.
+async function closeApp(run) {
+  if (hasExited(run)) return;
+  const quit = run.electronApp.evaluate(({ app }) => {
+    setTimeout(() => {
+      try {
+        app.quit();
+      } catch (error) {
+        // thrown by a listener of the app; uncaught here, it would end the process without a message
+        process.emit('uncaughtException', error);
+      }
+    });
+  });
+  // it fails if the app is already closing
+  quit.catch(() => {});
+  await limit(run.appEnded, 5000, 'The app did not close in time.');
+}
+
 async function close(run) {
   run.isClosed = true;
   if (run.electronApp) {
-    await limit(run.electronApp.close(), 5000, 'close').catch(() => {});
+    if (run.appProcess) await closeApp(run).catch(() => {});
     killApp(run);
   }
   if (run.screen) {
@@ -198,6 +221,9 @@ async function start(run, options) {
   run.electronApp = await _electron.launch({
     cwd: ROOT, args: ['-r', require.resolve('./appHooks'), APP_DIR], env, timeout: 20000
   });
+  // kept, because Playwright forgets it once the app is closed
+  run.appProcess = run.electronApp.process();
+  run.appEnded = new Promise((resolve) => run.appProcess.once('exit', resolve));
   if (run.isClosed) {
     killApp(run);
     return;
@@ -212,6 +238,31 @@ async function start(run, options) {
 
   assertTemporary(await run.electronApp.evaluate(({ app }) => app.getPath('userData')), run.folder);
   await waitUntilReady(run);
+}
+
+// ─── End ───────────────────────────────────────────────────────────────────────
+
+function throwIfErrors(run) {
+  collectMainErrors(run);
+  if (run.errors.length) throw new Error('The app had errors.');
+}
+
+// Lets the script's last action show its errors, then checks that the app closes well.
+async function finish(run) {
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 200));
+  await limit(Promise.all([run.page.evaluate(pause), run.electronApp.evaluate(pause)]), 5000, 'The app stopped responding.')
+    .catch(async (error) => {
+      collectMainErrors(run);
+      if (run.errors.length) return;
+      // the app may be closing: its exit code tells whether that is an error
+      await limit(run.appEnded, 2000, 'exit').catch(() => { throw error; });
+    });
+  throwIfErrors(run);
+
+  await closeApp(run);
+  throwIfErrors(run);
+  const { exitCode, signalCode } = run.appProcess;
+  if (exitCode !== 0) throw new Error(`The app ended with ${signalCode || `exit code ${exitCode}`}.`);
 }
 
 // ─── What scripts use ──────────────────────────────────────────────────────────
@@ -285,8 +336,7 @@ async function withApp({ timeLimit = 45000, ...options }, fn) {
       await start(run, options);
       return fn(makeApp(run));
     })(), timeLimit, `The time limit of ${timeLimit / 1000} seconds has passed.`);
-    collectMainErrors(run);
-    if (run.errors.length) throw new Error('The app had errors.');
+    await finish(run);
     return result;
   } catch (cause) {
     collectMainErrors(run);

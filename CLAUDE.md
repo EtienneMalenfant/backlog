@@ -38,9 +38,9 @@ withApp({ boards: [makeBoard('a', 'Alpha', [makeItem('1', 'one')])] }, async (ap
 });
 ```
 
-- Run it with `node`. The app is rebuilt first if its sources changed (about 30 seconds); a run then takes a few seconds. Start at most three at once.
+- Run it with `node`. The app is rebuilt first if its sources changed (about 30 seconds); a run then takes a few seconds. Start at most three at once. Do not edit the sources while a run is in progress: the next start rebuilds the app under it.
 - `launcher.js` gives each run its own virtual screen and temporary data, never the real backlog, and removes everything at the end. `app` can also read the saved file, change it as another computer would and simulate returning to the window; see `makeApp`.
-- Any uncaught error in the app fails the run. A failure prints the paths of a screenshot and a log, in `dist_electron/e2e-results/`.
+- Any uncaught error in the app fails the run, as does a crash or a bad exit. A failure prints the paths of a screenshot and a log, in `dist_electron/e2e-results/`.
 - File dialogs answer "cancelled" and links are only recorded (`tests/e2e/appHooks.js`). Real switching between windows is not covered.
 - Keep `@playwright/test` at 1.58.2 until Electron is upgraded: 1.66.1 needs a newer Node than the one in Electron 19.
 

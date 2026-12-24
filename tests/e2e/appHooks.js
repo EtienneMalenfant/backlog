@@ -1,7 +1,7 @@
 // Loaded by Electron before the app, so that it also covers the app's startup.
 
 const fs = require('fs');
-const { dialog, shell } = require('electron');
+const { app, dialog, shell } = require('electron');
 
 const LOG_FILE = process.env.BACKLOG_E2E_LOG;
 
@@ -20,6 +20,9 @@ const log = (text) => fs.appendFileSync(LOG_FILE, text);
 const reportError = (error) => log(`\nE2E_MAIN_ERROR ${JSON.stringify(String((error && error.stack) || error))}\n`);
 process.on('uncaughtException', reportError);
 process.on('unhandledRejection', reportError);
+app.on('render-process-gone', (event, webContents, { reason }) => {
+  if (reason !== 'clean-exit') reportError(`The page crashed: ${reason}`);
+});
 
 // Nothing may wait for an answer or open another program.
 dialog.showSaveDialog = async () => ({ canceled: true, filePath: undefined });

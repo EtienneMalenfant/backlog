@@ -127,6 +127,38 @@ test('fails when the main process has an uncaught error', async () => {
   }))).toContain('main boom');
 });
 
+// Each is the last thing the script does.
+[
+  ['a late page error', 'late boom', ({ page }) => page.evaluate(() => {
+    setTimeout(() => { throw new Error('late boom'); }, 50);
+  })],
+  ['an unhandled rejection in the page', 'late boom', ({ page }) => page.evaluate(() => {
+    Promise.reject(new Error('late boom'));
+  })],
+  ['a late main process error', 'late boom', ({ electronApp }) => electronApp.evaluate(() => {
+    setTimeout(() => { throw new Error('late boom'); }, 50);
+  })],
+  ['an error while closing', 'late boom', ({ electronApp }) => electronApp.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].on('close', () => { throw new Error('late boom'); });
+  })],
+  ['an unexpected exit', 'exit code 1', ({ electronApp }) => electronApp.evaluate(({ app }) => {
+    setTimeout(() => app.exit(1));
+  })],
+  ['a page crash', 'crashed', ({ electronApp }) => electronApp.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer();
+  })]
+].forEach(([name, text, action]) => {
+  test(`fails after ${name}`, async () => {
+    expect(await failure(withApp({ boards: boards() }, action))).toContain(text);
+  });
+});
+
+test('accepts that the script closes the app', async () => {
+  await withApp({ boards: boards() }, ({ page }) => page.evaluate(() => {
+    setTimeout(() => window.electronAPI.app.quit());
+  }));
+});
+
 test('shows the error when the app fails to start', async () => {
   const message = await failure(withApp({ boards: 'not a list' }, () => {}));
   expect(message).toMatch(/not a function|not iterable|undefined/);

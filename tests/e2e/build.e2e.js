@@ -1,3 +1,4 @@
+const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -56,6 +57,29 @@ test('fingerprint ignores files outside the build inputs', () => {
   write('docs/x.md', 'x');
   write('tests/x.js', 'x');
   expect(fingerprint(root)).toBe(before);
+});
+
+// vue-cli-service ends with status 0 when only the main process or the preload fails to build.
+test('a build that lacks a file fails, shows why and is not recorded', () => {
+  fs.mkdirSync(path.join(root, 'tests/e2e'), { recursive: true });
+  fs.copyFileSync(require.resolve('./build'), path.join(root, 'tests/e2e/build.js'));
+  const build = (files) => {
+    write('node_modules/.bin/vue-cli-service', `#!/bin/sh
+      echo "the reason"
+      mkdir -p dist_electron/e2e/bundled
+      cd dist_electron/e2e/bundled && touch ${files}`);
+    fs.chmodSync(path.join(root, 'node_modules/.bin/vue-cli-service'), 0o755);
+    return spawnSync(process.execPath, ['tests/e2e/build.js'], { cwd: root, encoding: 'utf-8' });
+  };
+
+  expect(build('background.js preload.js index.html').status).toBe(0);
+  write('src/a.js', '2');
+  // preload.js is still there from the previous build
+  const failed = build('background.js index.html');
+  expect(failed.status).toBe(1);
+  expect(failed.stderr).toContain('the reason');
+  expect(build('background.js index.html').status).toBe(1);
+  expect(build('background.js preload.js index.html').status).toBe(0);
 });
 
 // Playwright Test sets NODE_ENV=test, which swaps Electron for a stub in vue.config.js.

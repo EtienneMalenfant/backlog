@@ -41,8 +41,12 @@ function fingerprint(root) {
   return hash.digest('hex');
 }
 
+function isComplete() {
+  return ['background.js', 'preload.js', 'index.html'].every((name) => fs.existsSync(path.join(APP_DIR, name)));
+}
+
 function isUpToDate(current) {
-  return fs.existsSync(path.join(APP_DIR, 'background.js'))
+  return isComplete()
     && fs.existsSync(FINGERPRINT_FILE)
     && fs.readFileSync(FINGERPRINT_FILE, 'utf-8') === current;
 }
@@ -54,13 +58,15 @@ function buildIfChanged() {
 
   console.log('Building the app...');
   fs.rmSync(FINGERPRINT_FILE, { force: true });
+  fs.rmSync(APP_DIR, { recursive: true, force: true });
   const { status } = spawnSync(
     'npx',
     ['vue-cli-service', 'electron:build', '--skipElectronBuild', '--dest', path.relative(ROOT, BUILD_DIR)],
     // Playwright Test sets NODE_ENV=test, which would replace Electron with the unit test stub.
     { cwd: ROOT, env: { ...process.env, NODE_ENV: 'production' }, stdio: ['ignore', 2, 2] }
   );
-  if (status !== 0) return false;
+  // The status is 0 even when the main process or the preload failed to build.
+  if (status !== 0 || !isComplete()) return false;
   fs.writeFileSync(FINGERPRINT_FILE, current);
   return true;
 }

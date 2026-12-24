@@ -219,6 +219,90 @@ describe('sharedDatabase', () => {
       expect(JSON.parse(fs.readFileSync(target, 'utf-8')).boards[0].items).to.eql([{ id: 'mine' }]);
     });
 
+    describe('when a failed write cannot be restored', () => {
+      // Each of the next writes leaves only the first `length(bytes)` bytes on disk.
+      const failWrites = (count, length, fn) => {
+        const original = fs.writeFileSync;
+        let remaining = count;
+        fs.writeFileSync = (target, data, options) => {
+          if (remaining === 0) return original(target, data, options);
+          remaining -= 1;
+          const bytes = Buffer.from(data);
+          original(target, bytes.subarray(0, length(bytes)), options);
+          throw new Error('ENOSPC');
+        };
+        try {
+          fn();
+        } finally {
+          fs.writeFileSync = original;
+        }
+      };
+      const failingSave = () => expect(() => shared.save(add('mine'))).to.throw(FILE_UNAVAILABLE);
+
+      [
+        ['blank', () => 0],
+        ['partial', () => 10],
+        ['cut inside a character', (bytes) => bytes.indexOf(Buffer.from('é')) + 1],
+      ].forEach(([name, length]) => {
+        it(`repairs a file left ${name}, so that a retried save succeeds`, () => {
+          shared.save(add('été'));
+          failWrites(2, length, failingSave);
+          shared.save(add('mine'));
+          expect(fileIds()).to.eql(['été', 'mine']);
+          expect(memoryItems()).to.eql([{ id: 'été' }, { id: 'mine' }]);
+        });
+      });
+
+      it('repairs on refresh without reporting a reload', () => {
+        const good = readFile();
+        failWrites(2, () => 10, failingSave);
+        expect(shared.refresh()).to.equal(false);
+        expect(readFile()).to.equal(good);
+      });
+
+      it('keeps trying while the repair itself fails', () => {
+        failWrites(2, () => 10, failingSave);
+        failWrites(1, () => 0, failingSave);
+        expect(readFile()).to.equal('');
+        shared.save(add('mine'));
+        expect(parseFile().boards[0].items).to.eql([{ id: 'mine' }]);
+      });
+
+      it('loads a valid file from the other computer instead of repairing', () => {
+        const state = parseFile();
+        failWrites(2, () => 0, failingSave);
+        state.boards[0].items.push({ id: 'other' });
+        fs.writeFileSync(file, JSON.stringify(state, null, 2));
+        shared.save(add('mine'));
+        expect(fileIds()).to.eql(['other', 'mine']);
+      });
+
+      it('refuses damaged text that is not the start of ours', () => {
+        failWrites(2, () => 10, failingSave);
+        fs.writeFileSync(file, '{"boards": [');
+        expect(() => shared.refresh()).to.throw(FILE_UNAVAILABLE);
+        failingSave();
+        expect(readFile()).to.equal('{"boards": [');
+      });
+
+      it('forgets the failure after a valid read', () => {
+        const good = readFile();
+        failWrites(2, () => 0, failingSave);
+        fs.writeFileSync(file, good);
+        shared.refresh();
+        fs.writeFileSync(file, '');
+        failingSave();
+        expect(readFile()).to.equal('');
+      });
+
+      it('never recreates a missing file', () => {
+        failWrites(2, () => 0, failingSave);
+        fs.unlinkSync(file);
+        failingSave();
+        expect(fs.existsSync(file)).to.equal(false);
+      });
+    });
+
     [['missing', null], ['blank', '  \n'], ['half-synced', '{"boards": ['], ['no boards', '{}'], ['null', 'null']]
       .forEach(([name, text]) => {
         it(`refuses to save when the file is ${name}, then recovers`, () => {

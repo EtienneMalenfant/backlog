@@ -30,9 +30,9 @@ function nothingAt(filePath) {
   }
 }
 
-function readText(filePath) {
+function readBytes(filePath) {
   try {
-    return fs.readFileSync(filePath, 'utf-8');
+    return fs.readFileSync(filePath);
   } catch (error) {
     throw fileError(error.message);
   }
@@ -51,6 +51,14 @@ function parse(text) {
   return state;
 }
 
+function isDatabase(text) {
+  try {
+    return Array.isArray(parse(text).boards);
+  } catch (error) {
+    return false;
+  }
+}
+
 // Adds the missing top-level keys to state; returns true if there were any.
 function fillMissing(state, defaults) {
   const missing = Object.keys(defaults)
@@ -63,6 +71,8 @@ export function openSharedDatabase(filePath, createDefaults) {
   let lastText;
   let saving = false;
   let dirty = false;
+  // Set when a failed write could not be undone: the texts that may be partly on disk.
+  let unrestored = null;
 
   function writeFile(text, flag) {
     try {
@@ -71,22 +81,31 @@ export function openSharedDatabase(filePath, createDefaults) {
       throw fileError(error.message);
     }
     lastText = text;
+    unrestored = null;
   }
 
   // A failed write in place may have truncated the file.
-  function restoreFile() {
+  function restoreFile(attemptedText) {
     try {
       writeFile(lastText, OVERWRITE);
     } catch (error) {
       // the original error is the one to report
+      unrestored = [attemptedText, lastText];
     }
   }
 
+  // Compares bytes: a write can stop in the middle of a character.
+  function isOwnDamage(bytes) {
+    if (!unrestored || isDatabase(bytes.toString('utf-8'))) return false;
+    return unrestored.some((text) => Buffer.from(text).subarray(0, bytes.length).equals(bytes));
+  }
+
   function writeState(state) {
+    const text = serialize(state);
     try {
-      writeFile(serialize(state), OVERWRITE);
+      writeFile(text, OVERWRITE);
     } catch (error) {
-      restoreFile();
+      restoreFile(text);
       throw error;
     }
   }
@@ -97,7 +116,7 @@ export function openSharedDatabase(filePath, createDefaults) {
       writeFile(serialize(defaults), 'wx');
       return defaults;
     }
-    const text = readText(filePath);
+    const text = readBytes(filePath).toString('utf-8');
     const state = parse(text);
     lastText = text;
     if (fillMissing(state, createDefaults())) writeState(state);
@@ -120,12 +139,22 @@ export function openSharedDatabase(filePath, createDefaults) {
 
   // Returns true if the file had changed and was reloaded.
   function refresh() {
-    const text = readText(filePath);
-    if (text === lastText) return false;
+    const bytes = readBytes(filePath);
+    const text = bytes.toString('utf-8');
+    if (text === lastText) {
+      unrestored = null;
+      return false;
+    }
+    // Damage left by our own failed write is the one invalid text we overwrite.
+    if (isOwnDamage(bytes)) {
+      writeFile(lastText, OVERWRITE);
+      return false;
+    }
     const state = parse(text);
     if (!Array.isArray(state.boards)) throw fileError('the file has no boards');
     load(state);
     lastText = text;
+    unrestored = null;
     return true;
   }
 

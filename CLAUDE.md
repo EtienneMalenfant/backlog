@@ -29,16 +29,16 @@ The renderer runs with `contextIsolation: true` and `nodeIntegration: false`, so
 
 ```
 Vue component → Vuex action (src/store/modules) → renderer repository (src/repositories)
-  → window.electronAPI (src/preload.js) → ipcMain handler + DB logic (src/ipcHandlers.js) → lowdb
+  → window.electronAPI (src/preload.js) → ipcMain handler + DB logic (src/io/ipcHandlers.js) → lowdb
 ```
 
-Files in `src/repositories/` are thin async IPC wrappers; the real database logic is all in `src/ipcHandlers.js`. Adding a database operation means touching the function and its `ipcMain.handle('db:<boards|items|settings|sync>:<name>')` registration in `ipcHandlers.js`, then `preload.js`, the repository, and the Vuex action.
+Main-process file and database code lives in `src/io/`. Files in `src/repositories/` are thin async IPC wrappers; the real database logic is all in `src/io/ipcHandlers.js`. Adding a database operation means touching the function and its `ipcMain.handle('db:<boards|items|settings|sync>:<name>')` registration in `ipcHandlers.js`, then `preload.js`, the repository, and the Vuex action.
 
 `src/background.js` is the main-process entry: it initializes the database and registers IPC handlers before creating the frameless window (`TopBar.vue` replaces the native title bar).
 
 ### Persistence
 
-- All app data is one JSON file, `backlog.json` in Electron's `userData` directory, with top-level keys `activeBoard`, `boards` (each with nested `items`), `appSettings` and `syncQueue`. Window bounds are stored separately in `window.json` (`src/windowRepository.js`).
+- All app data is one JSON file, `backlog.json` in Electron's `userData` directory, with top-level keys `activeBoard`, `boards` (each with nested `items`), `appSettings` and `syncQueue`. Window bounds are stored separately in `window.json` (`src/io/windowRepository.js`).
 - lowdb (v1, `FileSync`) reads the file once at startup, then serves reads from memory and rewrites the whole file on each `.write()`. External edits to the file are therefore not seen, and are overwritten by the next write, unless `db.read()` is called.
 - New top-level keys get their defaults through `db.defaults()` in `initDatabase`. This is a shallow merge, so a new key inside `appSettings` is not added for existing users.
 
@@ -53,7 +53,7 @@ Files in `src/repositories/` are thin async IPC wrappers; the real database logi
 
 ### Cross-cutting conventions
 
-- **Key bindings**: defaults are duplicated in `src/ipcHandlers.js` and `src/repositories/settingsRepository.js`; keep them in sync. Each has `mac` and `win` variants (`win` is also used on Linux).
+- **Key bindings**: defaults are duplicated in `src/io/ipcHandlers.js` and `src/repositories/settingsRepository.js`; keep them in sync. Each has `mac` and `win` variants (`win` is also used on Linux).
 - **Theming**: use the CSS variables from `src/theme/default-theme.less`, defined for light mode and overridden under `.dark-theme` (set on `body` by `App.vue`), instead of hard-coded colors.
 - **i18n**: UI strings go through `$t(...)`, with one file per language in `src/i18n/` and English as fallback. A new language must be registered in both `src/main.js` and the `languages` list in `src/store/modules/settings.js`.
 - **iView** components are registered individually in `src/main.js`; one not listed there must be added before use.

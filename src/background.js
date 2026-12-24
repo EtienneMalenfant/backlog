@@ -3,9 +3,9 @@
 
 import {app, BrowserWindow, Menu, protocol} from 'electron';
 import {createProtocol} from 'vue-cli-plugin-electron-builder/lib';
-import windowRepository from './windowRepository';
+import windowRepository from './io/windowRepository';
 import installExtension, { VUEJS_DEVTOOLS } from 'electron-devtools-installer';
-import { initDatabase, registerIpcHandlers } from './ipcHandlers'
+import { initDatabase, registerIpcHandlers } from './io/ipcHandlers'
 
 
 import path from 'path';

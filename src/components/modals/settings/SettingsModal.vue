@@ -119,6 +119,10 @@
               vm.$store.dispatch("fetchBoards");
             })
             .catch((err) => {
+              // MainPage shows the message
+              if (err.message.includes("BACKLOG_FILE_UNAVAILABLE")) {
+                return;
+              }
               vm.$Message.error({content: err.message, duration: 0, closable: true});
             });
         });

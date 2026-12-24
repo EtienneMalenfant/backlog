@@ -4,7 +4,7 @@
       {{$t('modals.updates')}}
     </h2>
 
-    <Checkbox v-model="showUpdates">
+    <Checkbox :key="failedSaves" v-model="showUpdates">
       {{$t('modals.check_updates_on_startup')}}
     </Checkbox>
 
@@ -43,12 +43,20 @@
       };
     },
     computed: {
+      // redraws the checkbox with the saved value after a failed save
+      failedSaves () {
+        return this.$store.state.reload.failedSaves;
+      },
       showUpdates: {
         get () {
           return this.$store.state.settings.showUpdates;
         },
-        set (val) {
-          this.$store.dispatch('setShowUpdates', val);
+        async set (val) {
+          try {
+            await this.$store.dispatch('setShowUpdates', val);
+          } catch (error) {
+            // MainPage shows the message
+          }
         }
       }
     },

@@ -159,6 +159,19 @@ describe('sharedDatabase', () => {
       expect(fileIds()).to.eql(['one', 'two']);
     });
 
+    it('leaves the file untouched when fn writes nothing new', () => {
+      shared.save(add('mine'));
+      const past = new Date('2020-01-01T00:00:00Z');
+      fs.utimesSync(file, past, past);
+      const before = readFile();
+
+      const result = shared.save(() => shared.db.set('activeBoard', 'default').write());
+
+      expect(result.activeBoard).to.equal('default');
+      expect(fs.statSync(file).mtimeMs).to.equal(past.getTime());
+      expect(readFile()).to.equal(before);
+    });
+
     it('a throwing fn rolls memory back', () => {
       const before = readFile();
       const failure = new Error('boom');

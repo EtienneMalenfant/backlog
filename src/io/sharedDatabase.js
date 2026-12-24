@@ -100,8 +100,7 @@ export function openSharedDatabase(filePath, createDefaults) {
     return unrestored.some((text) => Buffer.from(text).subarray(0, bytes.length).equals(bytes));
   }
 
-  function writeState(state) {
-    const text = serialize(state);
+  function writeText(text) {
     try {
       writeFile(text, OVERWRITE);
     } catch (error) {
@@ -119,7 +118,7 @@ export function openSharedDatabase(filePath, createDefaults) {
     const text = readBytes(filePath).toString('utf-8');
     const state = parse(text);
     lastText = text;
-    if (fillMissing(state, createDefaults())) writeState(state);
+    if (fillMissing(state, createDefaults())) writeText(serialize(state));
     return state;
   }
 
@@ -128,7 +127,7 @@ export function openSharedDatabase(filePath, createDefaults) {
     read: () => opened,
     write: (state) => {
       if (saving) dirty = true;
-      else writeState(state);
+      else writeText(serialize(state));
     },
   });
 
@@ -158,7 +157,7 @@ export function openSharedDatabase(filePath, createDefaults) {
     return true;
   }
 
-  // Runs fn on up-to-date data and writes its changes once. Nothing is kept if
+  // Runs fn on up-to-date data and writes its changes, if any, once. Nothing is kept if
   // fn or the write fails.
   function save(fn, { cancelIfChanged = false, onReload } = {}) {
     if (refresh()) {
@@ -169,7 +168,11 @@ export function openSharedDatabase(filePath, createDefaults) {
     dirty = false;
     try {
       const result = fn();
-      if (dirty) writeState(db.getState());
+      if (dirty) {
+        const newText = serialize(db.getState());
+        // rewriting the same text would make an old copy look newer to sync tools
+        if (newText !== lastText) writeText(newText);
+      }
       return result;
     } catch (error) {
       load(parse(lastText));

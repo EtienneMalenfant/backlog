@@ -248,9 +248,10 @@ Expected: PASS, 8 tests. A failure is either a wrong selector or a real bug in t
 
 - [ ] **Step 3: Prove that the two regression checks catch their bug**
 
-One at a time, change the source, run that check, see it FAIL on the expected order or on the extra item, then undo with `git checkout -- <file>`:
-- `src/components/board/NewItemInput.vue`: `@keydown.enter="submitOnEnter"` → `@keyup.enter="submitNewItem"`
-- `src/store/modules/boards.js`: in `refreshAfterCancelledMove`, remove what forces the list to be redrawn, keeping only the refresh
+One at a time, change the source, run that check (the last two apply to the drag check), see it FAIL for the reason given, then undo with `git checkout -- <file>`:
+- `src/components/board/NewItemInput.vue`: `@keydown.enter="submitOnEnter"` → `@keyup.enter="submitNewItem"`. The leftover text is added.
+- `src/io/ipcHandlers.js`: remove `{ cancelIfChanged: true }` from the `db:boards:changeItemsOrder` registration. The wrong item is moved, in the file and on screen.
+- `src/store/modules/reload.js`: make the `canRefresh` getter return `false`. The file is right, but the screen keeps the order of the cancelled drag.
 
 If a check still passes, it does not protect anything: fix the check. At the end, `git status --short src` must be empty.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Next release
+
+### Improvements
+- Changes made on another computer sharing the same backlog file now show up without a restart and are no longer overwritten
+
 ## 2.0.1
 
 ## Improvements

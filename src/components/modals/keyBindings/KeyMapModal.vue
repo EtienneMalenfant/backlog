@@ -48,8 +48,13 @@
           closable: true,
           content: `<p>${this.$t('modals.you_are_going_to_reset')}</p>
                     <p>${this.$t('modals.are_you_sure')}</p>`,
-          onOk: () => {
-            this.$store.dispatch('resetKeyBindings');
+          onOk: async () => {
+            try {
+              await this.$store.dispatch('resetKeyBindings');
+            } catch (error) {
+              // MainPage shows the message
+              return;
+            }
             this.$store.dispatch('fetchSettings');
             this.$Message.success(this.$t('modals.key_bindings_cleared_out'));
           }

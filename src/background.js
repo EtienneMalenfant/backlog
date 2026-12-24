@@ -1,11 +1,13 @@
 'use strict';
 /* global __static */
 
-import {app, BrowserWindow, Menu, protocol} from 'electron';
+import {app, BrowserWindow, dialog, Menu, protocol} from 'electron';
 import {createProtocol} from 'vue-cli-plugin-electron-builder/lib';
-import windowRepository from './windowRepository';
+import windowRepository from './io/windowRepository';
 import installExtension, { VUEJS_DEVTOOLS } from 'electron-devtools-installer';
-import { initDatabase, registerIpcHandlers } from './ipcHandlers'
+import { checkForOutsideChanges, initDatabase, registerIpcHandlers } from './io/ipcHandlers'
+import { FILE_UNAVAILABLE } from './io/sharedDatabase';
+import en from './i18n/en.json';
 
 
 import path from 'path';
@@ -65,6 +67,7 @@ function createWindow(userDataPath) {
     win.focus();
   });
 
+  win.on('focus', () => checkForOutsideChanges(win.webContents));
   win.on('resize', () => windowSettings.updateWindowState(win.getBounds()));
   win.on('move', () => windowSettings.updateWindowState(win.getBounds()));
   win.on('close', () => windowSettings.updateWindowState(win.getBounds()));
@@ -96,7 +99,15 @@ app.on('ready', async() => {
   process.env.BACKLOG_USER_DATA_PATH = userDataPath;
 
   // Initialise the database and register all IPC handlers before creating the window.
-  initDatabase(userDataPath);
+  try {
+    initDatabase(userDataPath);
+  } catch (error) {
+    if (!error.message.includes(FILE_UNAVAILABLE)) throw error;
+    // English only: the language setting is in the file that can't be read.
+    dialog.showErrorBox('Backlog', `${en.database.startup_unavailable}\n\n${userDataPath}`);
+    app.quit();
+    return;
+  }
   registerIpcHandlers(app.getVersion(), userDataPath);
 
   if (isDevelopment && !process.env.IS_TEST) {

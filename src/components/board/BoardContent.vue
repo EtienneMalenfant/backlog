@@ -34,6 +34,8 @@
                  handle=".drag"
                  :force-fallback="true"
                  @change="boardItemsRearanged"
+                 @start="setDragging(true)"
+                 @end="setDragging(false)"
       >
         <transition-group name="list-complete">
           <board-item v-for="item in filteredBoardItems"
@@ -74,6 +76,9 @@
     created () {
       this.$store.dispatch('fetchBoardItems', this.boardId);
     },
+    beforeDestroy () {
+      this.setDragging(false);
+    },
     beforeRouteUpdate (to, from, next) {
       this.$store.dispatch('fetchBoardItems', to.params.boardId);
       // this.$store.dispatch('syncGetBoard',to.params.boardId);
@@ -102,7 +107,9 @@
         return this.$store.state.boards.findItem.itemText.toLowerCase();
       },
       filteredBoardItems () {
-        return this.boardItems.filter((item) => item.text.toLowerCase().includes(this.filterString));
+        return this.boardItems.filter((item) => {
+          return this.isBeingEdited(item) || item.text.toLowerCase().includes(this.filterString);
+        });
       },
       isFiltered () {
         return this.$store.state.boards.findItem.itemText.length > 0;
@@ -112,8 +119,12 @@
       }
     },
     methods: {
+      // hiding an item destroys its editor, with the text typed in it
+      isBeingEdited (item) {
+        return Boolean(this.$store.state.reload.busy[`item:${item.id}`]);
+      },
       shouldBeDisplayed (item) {
-        if (!item.isDone) {
+        if (!item.isDone || this.isBeingEdited(item)) {
           return true;
         }
         return this.board.showDone;
@@ -142,9 +153,20 @@
           }, 2000);
         }
       },
-      boardItemsRearanged ({moved}) {
-        this.$store.dispatch('itemsOrderChanged', {boardId: this.boardId, moved});
-        this.$store.dispatch('fetchBoardItems', this.boardId);
+      setDragging (value) {
+        this.$store.commit('SET_BUSY', {source: 'dragItems', value});
+      },
+      async boardItemsRearanged ({moved}) {
+        try {
+          await this.$store.dispatch('itemsOrderChanged', {boardId: this.boardId, moved});
+        } catch (error) {
+          // MainPage shows the message
+          return;
+        }
+        // a pending reload refreshes the list itself, and the board may be gone
+        if (!this.$store.state.reload.isPending) {
+          this.$store.dispatch('fetchBoardItems', this.boardId);
+        }
       }
     }
   };

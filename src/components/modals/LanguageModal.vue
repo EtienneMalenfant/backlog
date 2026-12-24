@@ -37,8 +37,13 @@
       },
     },
     methods: {
-      changeLocale(code) {
-        this.$store.dispatch("changeLanguage", code);
+      async changeLocale(code) {
+        try {
+          await this.$store.dispatch("changeLanguage", code);
+        } catch (error) {
+          // MainPage shows the message
+          return;
+        }
         this.$i18n.locale = code;
       },
       getImage(code) {

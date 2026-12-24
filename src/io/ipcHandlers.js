@@ -1,11 +1,13 @@
 'use strict';
 
 import { ipcMain, shell } from 'electron';
-import low from 'lowdb';
-import FileSync from 'lowdb/adapters/FileSync';
 import lodashId from 'lodash-id';
 import shortid from 'shortid';
 import { DiffPatcher } from 'jsondiffpatch';
+import { openSharedDatabase, FILE_UNAVAILABLE } from './sharedDatabase';
+
+// Error message when saving into a board that no longer exists.
+export const BOARD_MISSING = 'BACKLOG_BOARD_MISSING';
 
 const jsDiff = new DiffPatcher({
   objectHash: (obj) => obj.id,
@@ -37,24 +39,18 @@ function defaultBoard() {
   };
 }
 
-// ─── Database initialisation (called once from background.js) ──────────────────
+// The database keeps references to what it is given, so it must never get the original.
+function copyDefaultKeyBindings() {
+  return JSON.parse(JSON.stringify(defaultKeyBindings));
+}
 
-let db;
-
-export function initDatabase(userDataPath) {
-  const dataAdapter = new FileSync(userDataPath);
-  db = low(dataAdapter);
-  db._.mixin(lodashId);
-
-  db.defaults({
+function createDefaults() {
+  return {
     activeBoard: 'default',
     boards: [defaultBoard()],
-  }).write();
-
-  db.defaults({
     appSettings: {
       itemCreationDate: true,
-      keyBindings: defaultKeyBindings,
+      keyBindings: copyDefaultKeyBindings(),
       prependNewItems: true,
       showUpdates: true,
       token: '',
@@ -62,11 +58,70 @@ export function initDatabase(userDataPath) {
       wasImported: false,
       language: 'en',
     },
-  }).write();
-
-  db.defaults({
     syncQueue: [],
-  }).write();
+  };
+}
+
+// ─── Database initialisation (called once from background.js) ──────────────────
+
+let shared;
+let db;
+
+export function initDatabase(userDataPath) {
+  shared = openSharedDatabase(userDataPath, createDefaults);
+  db = shared.db;
+  db._.mixin(lodashId);
+}
+
+// ─── Outside changes (made to the file by another computer) ────────────────────
+
+function sendReloaded(webContents) {
+  webContents.send('db:reloaded');
+}
+
+function errorCode(error) {
+  return [FILE_UNAVAILABLE, BOARD_MISSING].find((code) => error.message.startsWith(code));
+}
+
+export function checkForOutsideChanges(webContents) {
+  try {
+    if (shared.refresh()) sendReloaded(webContents);
+  } catch (error) {
+    // An unavailable file is checked again at the next focus or save.
+    if (errorCode(error) !== FILE_UNAVAILABLE) throw error;
+  }
+}
+
+// Registers a channel that changes the database. fn must be synchronous.
+function handleSave(channel, fn, { cancelIfChanged } = {}) {
+  ipcMain.handle(channel, (event, ...args) => {
+    try {
+      return shared.save(() => fn(...args), {
+        cancelIfChanged,
+        onReload: () => sendReloaded(event.sender),
+      });
+    } catch (error) {
+      const code = errorCode(error);
+      if (code) event.sender.send('db:saveFailed', code);
+      throw error;
+    }
+  });
+}
+
+// ─── Internal helpers: boards and items deleted by another computer ────────────
+
+function boardExists(boardId) {
+  return db.get('boards').some({ id: boardId }).value();
+}
+
+function requireBoard(boardId) {
+  if (!boardExists(boardId)) throw new Error(BOARD_MISSING);
+  return db.get('boards').find({ id: boardId });
+}
+
+// False too when the whole board is gone.
+function itemExists(boardId, itemId) {
+  return db.get('boards').find({ id: boardId }).get('items').some({ id: itemId }).value();
 }
 
 // ─── Internal helper: sync queue ───────────────────────────────────────────────
@@ -96,7 +151,7 @@ function _addToSyncQueue(oldBoardVal, newBoardVal) {
 // ─── Boards repository (main-process) ──────────────────────────────────────────
 
 function boardsAddItemToBegin(boardId, text) {
-  const board = db.get('boards').find({ id: boardId });
+  const board = requireBoard(boardId);
   const newItem = {
     id: shortid.generate(),
     isDone: false,
@@ -114,7 +169,7 @@ function boardsAddItemToBegin(boardId, text) {
 }
 
 function boardsAddItemToEnd(boardId, text, created, isDone) {
-  const board = db.get('boards').find({ id: boardId });
+  const board = requireBoard(boardId);
   board.assign({ updated: new Date() }).write();
   const oldBoardVal = board.cloneDeep().value();
   const writeAction = board.get('items').insert({
@@ -160,7 +215,7 @@ function boardsSaveBoardsArray(boardsArray, syncSource) {
 }
 
 function boardsSaveItemsArray(boardId, items) {
-  const board = db.get('boards').find({ id: boardId });
+  const board = requireBoard(boardId);
   const oldBoardVal = board.cloneDeep().value();
   const res = board.set('items', items).write();
   const newBoardVal = board.cloneDeep().value();
@@ -171,18 +226,21 @@ function boardsSaveItemsArray(boardId, items) {
 function boardsChangeBoardsOrder(movedElement) {
   const allBoards = db.get('boards').cloneDeep().value();
   const movedItem = allBoards.splice(movedElement.oldIndex, 1)[0];
+  if (!movedItem) return;
   allBoards.splice(movedElement.newIndex, 0, movedItem);
   boardsSaveBoardsArray(allBoards);
 }
 
 function boardsChangeItemsOrder(boardId, movedElement) {
-  const items = db.get('boards').getById(boardId).get('items').cloneDeep().value();
+  const items = requireBoard(boardId).get('items').cloneDeep().value();
   const movedItem = items.splice(movedElement.oldIndex, 1)[0];
+  if (!movedItem) return;
   items.splice(movedElement.newIndex, 0, movedItem);
   boardsSaveItemsArray(boardId, items);
 }
 
 function boardsDuplicateBoard(boardId, newName) {
+  requireBoard(boardId);
   const boards = db.get('boards');
   const oldBoardsVal = boards.cloneDeep().value();
   const items = boardsGetBoardItems(boardId);
@@ -258,11 +316,11 @@ function boardsImportDbFromJSON(boards) {
 
 function boardsMoveItemToBoard(srcBoardId, dstBoardId, itemId) {
   if (srcBoardId === dstBoardId) return;
-  const items = db.get('boards').find({ id: srcBoardId }).get('items').cloneDeep().value();
-  const dstItems = db.get('boards').find({ id: dstBoardId }).get('items').cloneDeep().value();
+  if (!itemExists(srcBoardId, itemId)) return;
+  const items = requireBoard(srcBoardId).get('items').cloneDeep().value();
+  const dstItems = requireBoard(dstBoardId).get('items').cloneDeep().value();
   const index = items.findIndex((item) => item.id === itemId);
   const item = items.find((item) => item.id === itemId);
-  if (!item) return;
   item.updated = new Date();
   const srcItems = [...items.slice(0, index), ...items.slice(index + 1)];
   dstItems.push(item);
@@ -271,7 +329,8 @@ function boardsMoveItemToBoard(srcBoardId, dstBoardId, itemId) {
 }
 
 function boardsMoveItemToBottom(boardId, itemId) {
-  const board = db.get('boards').find({ id: boardId });
+  if (!itemExists(boardId, itemId)) return;
+  const board = requireBoard(boardId);
   const items = board.get('items').value();
   const index = items.findIndex((item) => item.id === itemId);
   const item = items.splice(index, 1)[0];
@@ -281,7 +340,8 @@ function boardsMoveItemToBottom(boardId, itemId) {
 }
 
 function boardsMoveItemToTop(boardId, itemId) {
-  const board = db.get('boards').find({ id: boardId });
+  if (!itemExists(boardId, itemId)) return;
+  const board = requireBoard(boardId);
   const items = board.get('items').value();
   const index = items.findIndex((item) => item.id === itemId);
   const item = items.splice(index, 1)[0];
@@ -291,6 +351,7 @@ function boardsMoveItemToTop(boardId, itemId) {
 }
 
 function boardsRemoveBoard(boardId) {
+  if (!boardExists(boardId)) return;
   const boards = db.get('boards');
   const oldBoardsVal = boards.cloneDeep().value();
   db.get('boards').remove({ id: boardId }).write();
@@ -299,6 +360,7 @@ function boardsRemoveBoard(boardId) {
 }
 
 function boardsRenameBoard(boardId, value) {
+  requireBoard(boardId);
   const boards = db.get('boards');
   const oldBoardsVal = boards.cloneDeep().value();
   const res = boards.updateById(boardId, { label: value, updated: new Date() }).write();
@@ -308,11 +370,12 @@ function boardsRenameBoard(boardId, value) {
 }
 
 function boardsSetActiveBoard(boardId) {
+  if (!boardExists(boardId)) return;
   db.set('activeBoard', boardId).write();
 }
 
 function boardsSwitchShowDone(boardId, value) {
-  const board = db.get('boards').find({ id: boardId });
+  const board = requireBoard(boardId);
   const oldBoardVal = board.cloneDeep().value();
   const res = board.assign({ showDone: value }).write();
   const newBoardVal = board.cloneDeep().value();
@@ -323,16 +386,29 @@ function boardsSwitchShowDone(boardId, value) {
 // ─── Items repository (main-process) ───────────────────────────────────────────
 
 function itemsChangeItemValue(boardId, itemId, itemVal) {
-  const board = db.get('boards').find({ id: boardId });
+  const board = requireBoard(boardId);
   board.assign({ updated: new Date() }).write();
   const oldBoardVal = board.cloneDeep().value();
-  board.get('items').find({ id: itemId }).assign({ text: itemVal, updated: new Date() }).write();
+  if (itemExists(boardId, itemId)) {
+    board.get('items').find({ id: itemId }).assign({ text: itemVal, updated: new Date() }).write();
+  } else {
+    // Deleted by another computer during the edit: add it back.
+    board.get('items').push({
+      id: itemId,
+      isDone: false,
+      created: new Date(),
+      updated: new Date(),
+      offline: true,
+      text: itemVal,
+    }).write();
+  }
   const newBoardVal = board.cloneDeep().value();
   _addToSyncQueue(oldBoardVal, newBoardVal);
 }
 
 function itemsRemoveItem(boardId, itemId) {
-  const board = db.get('boards').find({ id: boardId });
+  if (!itemExists(boardId, itemId)) return;
+  const board = requireBoard(boardId);
   board.assign({ updated: new Date() }).write();
   const oldBoardVal = board.cloneDeep().value();
   board.get('items').remove({ id: itemId }).write();
@@ -341,7 +417,8 @@ function itemsRemoveItem(boardId, itemId) {
 }
 
 function itemsSwitchIsDone(boardId, itemId, value) {
-  const board = db.get('boards').find({ id: boardId });
+  if (!itemExists(boardId, itemId)) return;
+  const board = requireBoard(boardId);
   board.assign({ updated: new Date() }).write();
   const oldBoardVal = board.cloneDeep().value();
   const res = board.get('items').find({ id: itemId }).assign({ isDone: value, updated: new Date() }).write();
@@ -351,7 +428,7 @@ function itemsSwitchIsDone(boardId, itemId, value) {
 }
 
 function itemsSwitchPrependNewItem(boardId, value) {
-  const board = db.get('boards').find({ id: boardId });
+  const board = requireBoard(boardId);
   const oldBoardVal = board.cloneDeep().value();
   const res = board.assign({ prependNewItem: value }).write();
   const newBoardVal = board.cloneDeep().value();
@@ -360,7 +437,7 @@ function itemsSwitchPrependNewItem(boardId, value) {
 }
 
 function itemsSwitchShowProgress(boardId, val) {
-  const board = db.get('boards').find({ id: boardId });
+  const board = requireBoard(boardId);
   const oldBoardVal = board.cloneDeep().value();
   const res = board.assign({ showProgress: val }).write();
   const newBoardVal = board.cloneDeep().value();
@@ -391,7 +468,7 @@ function settingsHasLanguageProperty() {
 }
 
 function settingsSetupKeyBindings() {
-  settingsUpdateAppSettings({ keyBindings: defaultKeyBindings });
+  settingsUpdateAppSettings({ keyBindings: copyDefaultKeyBindings() });
 }
 
 function settingsUpdateAppSettings(updateProp) {
@@ -450,12 +527,12 @@ export function registerIpcHandlers(appVersion, userDataPath) {
   });
 
   // ── Boards ──
-  ipcMain.handle('db:boards:addItemToBegin', (_e, boardId, text) => boardsAddItemToBegin(boardId, text));
-  ipcMain.handle('db:boards:addItemToEnd', (_e, boardId, text, created, isDone) => boardsAddItemToEnd(boardId, text, created, isDone));
-  ipcMain.handle('db:boards:addNewBoard', (_e, boardName, defaults) => boardsAddNewBoard(boardName, defaults));
-  ipcMain.handle('db:boards:changeBoardsOrder', (_e, movedElement) => boardsChangeBoardsOrder(movedElement));
-  ipcMain.handle('db:boards:changeItemsOrder', (_e, boardId, movedElement) => boardsChangeItemsOrder(boardId, movedElement));
-  ipcMain.handle('db:boards:duplicateBoard', (_e, boardId, newName) => boardsDuplicateBoard(boardId, newName));
+  handleSave('db:boards:addItemToBegin', (boardId, text) => boardsAddItemToBegin(boardId, text));
+  handleSave('db:boards:addItemToEnd', (boardId, text, created, isDone) => boardsAddItemToEnd(boardId, text, created, isDone));
+  handleSave('db:boards:addNewBoard', (boardName, defaults) => boardsAddNewBoard(boardName, defaults));
+  handleSave('db:boards:changeBoardsOrder', (movedElement) => boardsChangeBoardsOrder(movedElement), { cancelIfChanged: true });
+  handleSave('db:boards:changeItemsOrder', (boardId, movedElement) => boardsChangeItemsOrder(boardId, movedElement), { cancelIfChanged: true });
+  handleSave('db:boards:duplicateBoard', (boardId, newName) => boardsDuplicateBoard(boardId, newName));
   ipcMain.handle('db:boards:getActiveBoard', () => boardsGetActiveBoard());
   ipcMain.handle('db:boards:getBoardById', (_e, boardId) => boardsGetBoardById(boardId));
   ipcMain.handle('db:boards:getBoardItems', (_e, boardId) => boardsGetBoardItems(boardId));
@@ -464,40 +541,40 @@ export function registerIpcHandlers(appVersion, userDataPath) {
   ipcMain.handle('db:boards:getList', () => boardsGetList());
   ipcMain.handle('db:boards:getRawBoards', () => boardsGetRawBoards());
   ipcMain.handle('db:boards:getState', () => boardsGetState());
-  ipcMain.handle('db:boards:importDbFromJSON', (_e, boards) => boardsImportDbFromJSON(boards));
-  ipcMain.handle('db:boards:moveItemToBoard', (_e, src, dst, itemId) => boardsMoveItemToBoard(src, dst, itemId));
-  ipcMain.handle('db:boards:moveItemToBottom', (_e, boardId, itemId) => boardsMoveItemToBottom(boardId, itemId));
-  ipcMain.handle('db:boards:moveItemToTop', (_e, boardId, itemId) => boardsMoveItemToTop(boardId, itemId));
-  ipcMain.handle('db:boards:removeBoard', (_e, boardId) => boardsRemoveBoard(boardId));
-  ipcMain.handle('db:boards:renameBoard', (_e, boardId, value) => boardsRenameBoard(boardId, value));
-  ipcMain.handle('db:boards:saveBoardsArray', (_e, arr, syncSource) => boardsSaveBoardsArray(arr, syncSource));
-  ipcMain.handle('db:boards:saveItemsArray', (_e, boardId, items) => boardsSaveItemsArray(boardId, items));
-  ipcMain.handle('db:boards:setActiveBoard', (_e, boardId) => boardsSetActiveBoard(boardId));
-  ipcMain.handle('db:boards:switchShowDone', (_e, boardId, value) => boardsSwitchShowDone(boardId, value));
+  handleSave('db:boards:importDbFromJSON', (boards) => boardsImportDbFromJSON(boards));
+  handleSave('db:boards:moveItemToBoard', (src, dst, itemId) => boardsMoveItemToBoard(src, dst, itemId));
+  handleSave('db:boards:moveItemToBottom', (boardId, itemId) => boardsMoveItemToBottom(boardId, itemId));
+  handleSave('db:boards:moveItemToTop', (boardId, itemId) => boardsMoveItemToTop(boardId, itemId));
+  handleSave('db:boards:removeBoard', (boardId) => boardsRemoveBoard(boardId));
+  handleSave('db:boards:renameBoard', (boardId, value) => boardsRenameBoard(boardId, value));
+  handleSave('db:boards:saveBoardsArray', (arr, syncSource) => boardsSaveBoardsArray(arr, syncSource));
+  handleSave('db:boards:saveItemsArray', (boardId, items) => boardsSaveItemsArray(boardId, items));
+  handleSave('db:boards:setActiveBoard', (boardId) => boardsSetActiveBoard(boardId));
+  handleSave('db:boards:switchShowDone', (boardId, value) => boardsSwitchShowDone(boardId, value));
 
   // ── Items ──
-  ipcMain.handle('db:items:changeItemValue', (_e, boardId, itemId, itemVal) => itemsChangeItemValue(boardId, itemId, itemVal));
-  ipcMain.handle('db:items:removeItem', (_e, boardId, itemId) => itemsRemoveItem(boardId, itemId));
-  ipcMain.handle('db:items:switchIsDone', (_e, boardId, itemId, value) => itemsSwitchIsDone(boardId, itemId, value));
-  ipcMain.handle('db:items:switchPrependNewItem', (_e, boardId, value) => itemsSwitchPrependNewItem(boardId, value));
-  ipcMain.handle('db:items:switchShowProgress', (_e, boardId, val) => itemsSwitchShowProgress(boardId, val));
+  handleSave('db:items:changeItemValue', (boardId, itemId, itemVal) => itemsChangeItemValue(boardId, itemId, itemVal));
+  handleSave('db:items:removeItem', (boardId, itemId) => itemsRemoveItem(boardId, itemId));
+  handleSave('db:items:switchIsDone', (boardId, itemId, value) => itemsSwitchIsDone(boardId, itemId, value));
+  handleSave('db:items:switchPrependNewItem', (boardId, value) => itemsSwitchPrependNewItem(boardId, value));
+  handleSave('db:items:switchShowProgress', (boardId, val) => itemsSwitchShowProgress(boardId, val));
 
   // ── Settings ──
-  ipcMain.handle('db:settings:addKeyBinding', (_e, keyId, keyCombinations) => settingsAddKeyBinding(keyId, keyCombinations));
+  handleSave('db:settings:addKeyBinding', (keyId, keyCombinations) => settingsAddKeyBinding(keyId, keyCombinations));
   ipcMain.handle('db:settings:getAppSettings', () => settingsGetAppSettings());
   ipcMain.handle('db:settings:getKeyBindings', () => settingsGetKeyBindings());
   ipcMain.handle('db:settings:hasKeyBindingsProperty', () => settingsHasKeyBindingsProperty());
   ipcMain.handle('db:settings:hasLanguageProperty', () => settingsHasLanguageProperty());
-  ipcMain.handle('db:settings:setupKeyBindings', () => settingsSetupKeyBindings());
-  ipcMain.handle('db:settings:updateAppSettings', (_e, updateProp) => settingsUpdateAppSettings(updateProp));
-  ipcMain.handle('db:settings:updateKeyBinding', (_e, keyId, combination, isMac) => settingsUpdateKeyBinding(keyId, combination, isMac));
+  handleSave('db:settings:setupKeyBindings', () => settingsSetupKeyBindings());
+  handleSave('db:settings:updateAppSettings', (updateProp) => settingsUpdateAppSettings(updateProp));
+  handleSave('db:settings:updateKeyBinding', (keyId, combination, isMac) => settingsUpdateKeyBinding(keyId, combination, isMac));
 
   // ── Sync ──
   ipcMain.handle('db:sync:isSync', () => _isSync());
-  ipcMain.handle('db:sync:addAllToSyncQueue', () => _addAllToSyncQueue());
-  ipcMain.handle('db:sync:addToSyncQueue', (_e, oldBoardVal, newBoardVal) => _addToSyncQueue(oldBoardVal, newBoardVal));
-  ipcMain.handle('db:sync:resetQueue', () => syncResetQueue());
-  ipcMain.handle('db:sync:updateLastSync', (_e, syncDate) => syncUpdateLastSync(syncDate));
+  handleSave('db:sync:addAllToSyncQueue', () => _addAllToSyncQueue());
+  handleSave('db:sync:addToSyncQueue', (oldBoardVal, newBoardVal) => _addToSyncQueue(oldBoardVal, newBoardVal));
+  handleSave('db:sync:resetQueue', () => syncResetQueue());
+  handleSave('db:sync:updateLastSync', (syncDate) => syncUpdateLastSync(syncDate));
   ipcMain.handle('db:sync:getSyncQueue', () => syncGetSyncQueue());
 }
 

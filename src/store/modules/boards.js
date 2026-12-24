@@ -18,6 +18,26 @@ const state = {
   rawBoards: []
 };
 
+// items of the board that are being edited but no longer in the fetched list,
+// with their position on screen, in ascending order
+function missingEditedItems(busy, boardId, shown, fetched) {
+  const editedIds = Object.values(busy)
+    .filter((value) => value.boardId === boardId)
+    .map((value) => value.itemId);
+  return shown
+    .map((item, index) => ({item, index}))
+    .filter(({item}) => editedIds.includes(item.id) && !fetched.some((i) => i.id === item.id));
+}
+
+// A cancelled move never changes the active board. If the current one was deleted,
+// the reload stays pending, for the screen to refresh and redirect.
+async function refreshAfterCancelledMove({dispatch, rootState}, currentBoardId) {
+  await dispatch("fetchBoards");
+  if (rootState.boards.boardsList.some((board) => board.id === currentBoardId)) {
+    await dispatch("refreshFromDatabase", currentBoardId);
+  }
+}
+
 const mutations = {
   SET_ACTIVE_BOARD(state, board) {
     if (!board) {
@@ -32,6 +52,9 @@ const mutations = {
   },
   SET_BOARDS(state, boardsArray) {
     state.boardsList = boardsArray;
+    // addItem reads the list and the switches change activeBoard: keep them the same object
+    const activeBoard = boardsArray.find((board) => board.id === state.activeBoard.id);
+    state.activeBoard = activeBoard || state.activeBoard;
   },
   SET_FIND_ITEM_TEXT(state, val) {
     state.findItem.itemText = val;
@@ -56,13 +79,19 @@ const mutations = {
 const actions = {
   async addItem({state}, {boardId, newItem}) {
     const activeBoard = state.boardsList.find((board) => board.id === boardId);
-    if (activeBoard.prependNewItem === true) {
+    // not listed if deleted elsewhere: the save then fails with its own message
+    if (activeBoard && activeBoard.prependNewItem === true) {
       return await boardsRepository.addItemToBegin(boardId, newItem);
     } else {
       return await boardsRepository.addItemToEnd(boardId, newItem);
     }
   },
-  async changeBoardsOrder(context, moved) {
+  async changeBoardsOrder({dispatch, state, rootState}, moved) {
+    // positions from an outdated list would move the wrong board
+    if (rootState.reload.isPending) {
+      await refreshAfterCancelledMove({dispatch, rootState}, state.activeBoard.id);
+      return;
+    }
     await boardsRepository.changeBoardsOrder(moved);
   },
   changeFindItem({commit}, val) {
@@ -79,19 +108,38 @@ const actions = {
     const board = await boardsRepository.getBoardById(activeBoardId);
     commit("SET_ACTIVE_BOARD", board);
   },
-  async fetchBoardItems({commit}, boardId) {
+  // resolves true if an item being edited had to be kept on screen
+  async fetchBoardItems({commit, state, rootState}, boardId) {
     const items = await boardsRepository.getBoardItems(boardId);
+    // vuedraggable puts the dragged element back by its position in the old list
+    if (rootState.reload.busy.dragItems) {
+      commit("SET_RELOAD_PENDING", true);
+      return false;
+    }
+    const kept = missingEditedItems(rootState.reload.busy, boardId, state.boardItems, items);
+    kept.forEach(({item, index}) => items.splice(index, 0, item));
     commit("SET_BOARD_ITEMS", items);
+    return kept.length > 0;
   },
-  async fetchBoards({commit}) {
+  async fetchBoards({commit, rootState}) {
     const list = await boardsRepository.getList();
+    // as in fetchBoardItems; a new showDone of the active board also changes the items shown
+    if (rootState.reload.busy.dragBoards || rootState.reload.busy.dragItems) {
+      commit("SET_RELOAD_PENDING", true);
+      return;
+    }
     commit("SET_BOARDS", list);
   },
   async fetchRawBoards({commit}) {
     const boards = await boardsRepository.getRawBoards();
     commit("SET_RAW_BOARDS", boards);
   },
-  async itemsOrderChanged(context, {moved, boardId}) {
+  async itemsOrderChanged({dispatch, rootState}, {moved, boardId}) {
+    // positions from an outdated list would move the wrong item
+    if (rootState.reload.isPending) {
+      await refreshAfterCancelledMove({dispatch, rootState}, boardId);
+      return;
+    }
     await boardsRepository.changeItemsOrder(boardId, moved);
   },
   async moveItemToBoard({dispatch}, {srcBoardId, dstBoardId, itemId}) {
@@ -121,9 +169,13 @@ const actions = {
     return savedBoard.id;
   },
   async setActiveBoard({commit}, boardId) {
-    await boardsRepository.setActiveBoard(boardId);
-    const board = await boardsRepository.getBoardById(boardId);
-    commit("SET_ACTIVE_BOARD", board);
+    try {
+      await boardsRepository.setActiveBoard(boardId);
+    } finally {
+      // the route shows this board even if remembering it failed
+      const board = await boardsRepository.getBoardById(boardId);
+      commit("SET_ACTIVE_BOARD", board);
+    }
   },
   async setFirstBoardAsActiveBoard({commit}) {
     const activeBoard = await boardsRepository.getFirstBoard();

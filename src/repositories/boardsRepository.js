@@ -1,5 +1,5 @@
 // Renderer-side boards repository — thin async wrapper over IPC.
-// All actual DB logic lives in the main process (ipcHandlers.js).
+// All actual DB logic lives in the main process (src/io/ipcHandlers.js).
 
 export default {
   addItemToBegin(boardId, text) {

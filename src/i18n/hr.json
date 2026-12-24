@@ -36,6 +36,11 @@
     "close": "Zatvori",
     "ok": "OK"
   },
+  "database": {
+    "board_missing": "Nije spremljeno: ova ploča je izbrisana na drugom računalu.",
+    "file_unavailable": "Nije spremljeno: datoteka s podacima nedostaje ili se ne može čitati ili zapisati. Pokušajte ponovno za trenutak.",
+    "startup_unavailable": "Backlog ne može pročitati datoteku s podacima pa se ne može pokrenuti. Datoteka nije promijenjena. Provjerite je li dijeljena mapa dostupna i je li sinkronizacija datoteke završena, a zatim pokušajte ponovno."
+  },
   "item": {
     "created": "Stvoreno",
     "days_ago": "prije dana",

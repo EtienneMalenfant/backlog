@@ -50,20 +50,28 @@
         sourceBoardId = event.target.dataset.boardid;
       });
 
-      document.addEventListener('drop', (event) => {
+      document.addEventListener('drop', async (event) => {
         const boardRowEl = event.target.parentNode;
         if (boardRowEl.classList.contains('board-row')) {
           boardRowEl.classList.remove('draggingItem');
           if (draggedItemId && sourceBoardId) {
-            this.$store.dispatch('moveItemToBoard', {
+            const move = {
               srcBoardId: sourceBoardId,
               dstBoardId: boardRowEl.dataset.id,
               itemId: draggedItemId
-            });
-            this.$bus.$emit('finishItemEditing');
-            this.$store.dispatch('fetchBoardItems', sourceBoardId);
+            };
             draggedItemId = null;
             sourceBoardId = null;
+            try {
+              await this.$store.dispatch('moveItemToBoard', move);
+            } catch (error) {
+              // MainPage shows the message; the item stays open with its text
+              return;
+            }
+            this.$bus.$emit('finishItemEditing');
+            // items still marked as being edited are kept in the fetched list
+            await this.$nextTick();
+            this.$store.dispatch('fetchBoardItems', move.srcBoardId);
           }
         }
       }, false);
@@ -84,6 +92,9 @@
         }
       }, false);
     },
+    beforeDestroy () {
+      this.setDragging(false);
+    },
     computed: {
       boards: {
         get () {
@@ -92,14 +103,25 @@
       }
     },
     methods: {
-      boardsRearranged ({moved}) {
-        this.$store.dispatch('changeBoardsOrder', moved);
+      setDragging (value) {
+        this.$store.commit('SET_BUSY', {source: 'dragBoards', value});
+      },
+      async boardsRearranged ({moved}) {
+        try {
+          await this.$store.dispatch('changeBoardsOrder', moved);
+        } catch (error) {
+          // MainPage shows the message
+        }
+        // vuedraggable already reordered the list, even if the move failed or was cancelled
+        this.$store.dispatch('fetchBoards');
       },
       draggingStarted () {
         this.isDragging = true;
+        this.setDragging(true);
       },
       draggingEnded () {
         this.isDragging = false;
+        this.setDragging(false);
       }
     }
   };

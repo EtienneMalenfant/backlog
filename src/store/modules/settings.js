@@ -39,7 +39,8 @@ const state = {
 const mutations = {
   SET_SETTINGS(state, settings) {
     state.keyBindings = {...state.keyBindings, ...settings.keyBindings};
-    Object.assign(state, settings);
+    // files saved by older versions contain the location on one of the computers
+    Object.assign(state, settings, {dbLocation: state.dbLocation});
   },
   SET_DB_LOCATION(state, newDbLocation) {
     state.dbLocation = newDbLocation;
@@ -66,21 +67,21 @@ const actions = {
     commit('SET_CLOUD_LAST_SYNC', settings.lastSync);
     commit('SET_SETTINGS', settings);
   },
-  async setDbLocation({commit}, dbLocation) {
+  // not saved: it differs on each computer sharing the file
+  setDbLocation({commit}, dbLocation) {
     commit('SET_DB_LOCATION', dbLocation);
-    await settingsRepository.updateAppSettings({dbLocation});
   },
   async setDarkTheme({commit}, darkTheme) {
-    commit('SET_DARK_THEME', darkTheme);
     await settingsRepository.updateAppSettings({darkTheme});
+    commit('SET_DARK_THEME', darkTheme);
   },
   async setItemCreationDate({commit}, itemCreationDate) {
-    commit('SET_ITEM_CREATION_DATE', itemCreationDate);
     await settingsRepository.updateAppSettings({itemCreationDate});
+    commit('SET_ITEM_CREATION_DATE', itemCreationDate);
   },
   async setShowUpdates({commit}, showUpdates) {
-    commit('SET_SHOW_UPDATES', showUpdates);
     await settingsRepository.updateAppSettings({showUpdates});
+    commit('SET_SHOW_UPDATES', showUpdates);
   },
   async setupKeyBindings() {
     const hasKeyBindings = await settingsRepository.hasKeyBindingsProperty();

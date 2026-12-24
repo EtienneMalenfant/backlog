@@ -1,3 +1,14 @@
+const path = require('path');
+
+// Specs run outside Electron, so they get a stand-in for it.
+const testWebpackConfig = {
+  resolve: {
+    alias: {
+      electron$: path.resolve(__dirname, 'tests/unit/electronStub.js')
+    }
+  }
+};
+
 module.exports = {
   css: {
     loaderOptions: {
@@ -11,8 +22,7 @@ module.exports = {
       }
     }
   },
-  configureWebpack: {
-  },
+  configureWebpack: process.env.NODE_ENV === 'test' ? testWebpackConfig : {},
   pluginOptions: {
     electronBuilder: {
       nodeIntegration: false,

@@ -92,5 +92,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
       updateLastSync:   (syncDate) => ipcRenderer.invoke('db:sync:updateLastSync', syncDate),
       getSyncQueue:     () => ipcRenderer.invoke('db:sync:getSyncQueue'),
     },
+
+    // ── Database events (sent by the main process) ───────
+    events: {
+      onReloaded:   (cb) => { ipcRenderer.on('db:reloaded', () => cb()); },
+      onSaveFailed: (cb) => { ipcRenderer.on('db:saveFailed', (_event, code) => cb(code)); },
+    },
   },
 });

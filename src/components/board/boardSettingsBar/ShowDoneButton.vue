@@ -1,6 +1,7 @@
 <template>
   <div class="showDoneButton">
-    <Checkbox :value="showDone"
+    <Checkbox :key="failedSaves"
+              :value="showDone"
               :disabled="isDisabled"
               size="small"
               @on-change="switchShowDone">
@@ -25,6 +26,10 @@
       }
     },
     computed: {
+      // redraws the checkbox with the saved value after a failed save
+      failedSaves () {
+        return this.$store.state.reload.failedSaves
+      },
       showDone () {
         return this.$store.state.boards.activeBoard.showDone
       }

@@ -36,6 +36,11 @@
     "close": "Fechar",
     "ok": "OK"
   },
+  "database": {
+    "board_missing": "Não foi salvo: este board foi excluído em outro computador.",
+    "file_unavailable": "Não foi salvo: o arquivo de dados não existe ou não pode ser lido ou gravado. Tente novamente em instantes.",
+    "startup_unavailable": "O Backlog não consegue ler o arquivo de dados e, por isso, não pode iniciar. O arquivo não foi alterado. Verifique se a pasta compartilhada está disponível e se a sincronização do arquivo terminou e tente novamente."
+  },
   "item": {
     "created": "Criado",
     "days_ago": "dias atrás",

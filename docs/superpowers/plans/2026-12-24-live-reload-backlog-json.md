@@ -17,6 +17,7 @@
 - Never create or overwrite a missing, blank or invalid file, except to create defaults on first launch when nothing exists at that path.
 - A refresh never writes to the file.
 - UI strings go in all five files in `src/i18n/`.
+- Main-process file and database code lives in `src/io/`. `src/background.js` and `src/preload.js` stay in `src/`: they are Electron build entry points.
 - No new dependencies. Do not change cloud sync behaviour.
 - Tests use files under `os.tmpdir()`. Never open the real `~/.config/Backlog/backlog.json`.
 - Run specs by path; the bare `npm run test:unit` is already broken.
@@ -34,8 +35,9 @@
 
 | File | Responsibility |
 |---|---|
-| `src/sharedDatabase.js` (new) | Change detection, reload, save with rollback. No Electron import. |
-| `src/ipcHandlers.js` | Routes mutations through `save()`; handles deleted boards and items; sends events. |
+| `src/io/sharedDatabase.js` (new) | Change detection, reload, save with rollback. No Electron import. |
+| `src/io/ipcHandlers.js` | Routes mutations through `save()`; handles deleted boards and items; sends events. |
+| `src/io/windowRepository.js` | Moved from `src/`, otherwise unchanged. |
 | `src/background.js` | Focus check; startup error. |
 | `src/preload.js` | Exposes the two events. |
 | `src/store/modules/reload.js` (new) | Pending reload, busy tracking, refresh. |
@@ -44,10 +46,12 @@
 
 ---
 
-### Task 1: Shared database module
+### Task 1: `src/io/` folder and shared database module
 
 **Files:**
-- Create: `src/sharedDatabase.js`
+- Move: `src/ipcHandlers.js` and `src/windowRepository.js` to `src/io/`
+- Modify: `src/background.js` (its two imports), `src/repositories/boardsRepository.js` (path in its header comment), `CLAUDE.md` (paths)
+- Create: `src/io/sharedDatabase.js`
 - Test: `tests/unit/sharedDatabase.spec.js`
 
 **Interfaces:**
@@ -57,7 +61,19 @@
   - `refresh(): boolean`: `true` if it reloaded; throws a file error and keeps memory if the file is unavailable.
   - `save(fn, { cancelIfChanged = false, onReload } = {})`: returns `fn()`'s result.
 
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 1: Move the existing files**
+
+Use `git mv`, update the references listed above, and change nothing else. In `CLAUDE.md`, also say that main-process file and database code lives in `src/io/`.
+
+Run: `grep -rnE "(src|\./)/?(ipcHandlers|windowRepository)" src CLAUDE.md`
+Expected: no output
+
+Run: `npx vue-cli-service lint --no-fix`
+Expected: only the existing errors in `src/background.js`
+
+Commit alone with "Move main-process file code to src/io"
+
+- [ ] **Step 2: Write the failing tests**
 
 Each test uses a fresh `fs.mkdtempSync` folder. `createDefaults` returns `{ activeBoard: 'default', boards: [{ id: 'default', items: [] }], syncQueue: [] }`. `edit(fn)` parses the file, applies `fn` and writes it back, standing in for the other computer. `add(id)` is `() => db.get('boards[0].items').push({ id }).write()`.
 
@@ -97,21 +113,21 @@ And this one in full, because it is the data-loss case:
 
 Opening: a blank file, invalid JSON, a non-object, and a dangling symlink each throw `FILE_UNAVAILABLE` and leave the path as it was. `{}` opens and gets the defaults.
 
-- [ ] **Step 2: Run to verify failure**
+- [ ] **Step 3: Run to verify failure**
 
 Run: `npm run test:unit -- tests/unit/sharedDatabase.spec.js`
-Expected: FAIL, cannot resolve `@/sharedDatabase`
+Expected: FAIL, cannot resolve `@/io/sharedDatabase`
 
-- [ ] **Step 3: Implement `src/sharedDatabase.js`**
+- [ ] **Step 4: Implement `src/io/sharedDatabase.js`**
 
 - Pass lowdb a custom adapter: `read()` returns the opened state; `write(state)` only marks the database dirty during `save()`, and otherwise writes immediately. Serialize like lowdb: `JSON.stringify(state, null, 2)`.
 - "First launch" means `fs.lstatSync` reports nothing at the path. `existsSync` is wrong here: it is also false for a dangling symlink.
 - Update `lastText` only after a valid read or a successful write. After a reload, use `db.setState`, then fill missing top-level keys in memory from a fresh `createDefaults()`.
 - `save` order: read and compare; reload and call `onReload` if different; return early if cancelled; run `fn`; write once if dirty. If `fn` or the write throws, restore memory from `lastText`. If the write threw, also try once to write `lastText` back, ignoring failure, because an in-place write may have truncated the file.
 
-- [ ] **Step 4: Run to verify the tests pass** (same command). Expected: PASS
+- [ ] **Step 5: Run to verify the tests pass** (same command). Expected: PASS
 
-- [ ] **Step 5: Commit** `src/sharedDatabase.js tests/unit/sharedDatabase.spec.js` with "Add shared database that detects outside changes"
+- [ ] **Step 6: Commit** `src/io/sharedDatabase.js tests/unit/sharedDatabase.spec.js` with "Add shared database that detects outside changes"
 
 ---
 
@@ -119,14 +135,14 @@ Expected: FAIL, cannot resolve `@/sharedDatabase`
 
 **Files:**
 - Create: `tests/unit/electronStub.js`
-- Modify: `vue.config.js`, `src/ipcHandlers.js`, `src/background.js`, `src/preload.js`, `src/i18n/en.json`
+- Modify: `vue.config.js`, `src/io/ipcHandlers.js`, `src/background.js`, `src/preload.js`, `src/i18n/en.json`
 - Test: `tests/unit/ipcHandlers.spec.js`
 
 **Interfaces:**
 - Consumes: Task 1's exports.
 - Produces:
-  - `BOARD_MISSING = 'BACKLOG_BOARD_MISSING'`, exported from `src/ipcHandlers.js`; used as the error message.
-  - `checkForOutsideChanges(webContents): void`, exported from `src/ipcHandlers.js`.
+  - `BOARD_MISSING = 'BACKLOG_BOARD_MISSING'`, exported from `src/io/ipcHandlers.js`; used as the error message.
+  - `checkForOutsideChanges(webContents): void`, exported from `src/io/ipcHandlers.js`.
   - Events `db:reloaded` (no payload) and `db:saveFailed` (payload: one of the two codes).
   - `window.electronAPI.db.events.onReloaded(cb)` and `.onSaveFailed(cb)`; `onSaveFailed` passes only the code.
   - Channel names and arguments are unchanged.
@@ -158,7 +174,7 @@ Call `handlers[channel](event, ...args)` with `event = { sender: { send(...args)
 Run: `npm run test:unit -- tests/unit/ipcHandlers.spec.js`
 Expected: FAIL, `checkForOutsideChanges` and `BOARD_MISSING` are not exported
 
-- [ ] **Step 4: Implement in `src/ipcHandlers.js`**
+- [ ] **Step 4: Implement in `src/io/ipcHandlers.js`**
 
 - `initDatabase` calls `openSharedDatabase`, merging the three existing `defaults` blocks into one `createDefaults` that returns fresh copies, and writes the defaults only if keys were missing.
 - Add `handleSave(channel, fn, { cancelIfChanged } = {})`. It registers a handler that calls `save()` with an `onReload` that sends `db:reloaded`. On an error carrying either code it sends `db:saveFailed`, and it always rethrows.

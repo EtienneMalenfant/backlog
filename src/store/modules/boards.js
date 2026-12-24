@@ -18,6 +18,17 @@ const state = {
   rawBoards: []
 };
 
+// items of the board that are being edited but no longer in the fetched list,
+// with their position on screen, in ascending order
+function missingEditedItems(busy, boardId, shown, fetched) {
+  const editedIds = Object.values(busy)
+    .filter((value) => value.boardId === boardId)
+    .map((value) => value.itemId);
+  return shown
+    .map((item, index) => ({item, index}))
+    .filter(({item}) => editedIds.includes(item.id) && !fetched.some((i) => i.id === item.id));
+}
+
 const mutations = {
   SET_ACTIVE_BOARD(state, board) {
     if (!board) {
@@ -62,7 +73,12 @@ const actions = {
       return await boardsRepository.addItemToEnd(boardId, newItem);
     }
   },
-  async changeBoardsOrder(context, moved) {
+  async changeBoardsOrder({dispatch, state, rootState}, moved) {
+    // positions from an outdated list would move the wrong board
+    if (rootState.reload.isPending) {
+      await dispatch("refreshFromDatabase", state.activeBoard.id);
+      return;
+    }
     await boardsRepository.changeBoardsOrder(moved);
   },
   changeFindItem({commit}, val) {
@@ -79,9 +95,13 @@ const actions = {
     const board = await boardsRepository.getBoardById(activeBoardId);
     commit("SET_ACTIVE_BOARD", board);
   },
-  async fetchBoardItems({commit}, boardId) {
+  // resolves true if an item being edited had to be kept on screen
+  async fetchBoardItems({commit, state, rootState}, boardId) {
     const items = await boardsRepository.getBoardItems(boardId);
+    const kept = missingEditedItems(rootState.reload.busy, boardId, state.boardItems, items);
+    kept.forEach(({item, index}) => items.splice(index, 0, item));
     commit("SET_BOARD_ITEMS", items);
+    return kept.length > 0;
   },
   async fetchBoards({commit}) {
     const list = await boardsRepository.getList();
@@ -91,7 +111,12 @@ const actions = {
     const boards = await boardsRepository.getRawBoards();
     commit("SET_RAW_BOARDS", boards);
   },
-  async itemsOrderChanged(context, {moved, boardId}) {
+  async itemsOrderChanged({dispatch, rootState}, {moved, boardId}) {
+    // positions from an outdated list would move the wrong item
+    if (rootState.reload.isPending) {
+      await dispatch("refreshFromDatabase", boardId);
+      return;
+    }
     await boardsRepository.changeItemsOrder(boardId, moved);
   },
   async moveItemToBoard({dispatch}, {srcBoardId, dstBoardId, itemId}) {

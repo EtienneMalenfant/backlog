@@ -39,10 +39,10 @@ Main-process file and database code lives in `src/io/`. Files in `src/repositori
 ### Persistence
 
 - All app data is one JSON file, `backlog.json` in Electron's `userData` directory, with top-level keys `activeBoard`, `boards` (each with nested `items`), `appSettings` and `syncQueue`. Window bounds are stored separately in `window.json` (`src/io/windowRepository.js`).
-- lowdb (v1, `FileSync`) reads the file at startup, then serves reads from memory and rewrites the whole file on each `.write()`. `src/io/sharedDatabase.js` wraps it because the file may be shared with another computer: it reloads the file on window focus and before every save if its text changed, then applies the change and writes once. Never call `db.read()`, which creates a missing file and treats a blank one as empty.
+- lowdb (v1) serves reads from memory. For `backlog.json`, `src/io/sharedDatabase.js` replaces its `FileSync` adapter (only `window.json` still uses it) because the file may be shared with another computer: it reloads the file on window focus and before every save if its text changed, applies the change, then writes the whole file once, or not at all if the text is the same. Reload with `refresh()`, never `db.read()`, which would bring back the data from startup.
 - Channels that change the database must be registered with `handleSave` instead of `ipcMain.handle`, with a synchronous function. It does the reload, the single write and the rollback on failure, and sends `db:reloaded` and `db:saveFailed` to the renderer.
 - After an outside change, `MainPage.vue` refreshes the screen once nothing is being typed or dragged. Components report that with the `SET_BUSY` mutation (`reload` store module).
-- New top-level keys get their defaults through `db.defaults()` in `initDatabase`. This is a shallow merge, so a new key inside `appSettings` is not added for existing users.
+- New top-level keys get their defaults from `createDefaults()` in `ipcHandlers.js`; `sharedDatabase.js` fills in the missing ones on open (saved at once) and on reload (saved with the next change). Only top-level keys are filled in, so a new key inside `appSettings` is not added for existing users.
 
 ### Renderer state
 

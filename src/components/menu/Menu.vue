@@ -110,9 +110,10 @@
         try {
           await this.$store.dispatch('changeBoardsOrder', moved);
         } catch (error) {
-          // MainPage shows the message; the list was already reordered on screen
-          this.$store.dispatch('fetchBoards');
+          // MainPage shows the message
         }
+        // vuedraggable already reordered the list, even if the move failed or was cancelled
+        this.$store.dispatch('fetchBoards');
       },
       draggingStarted () {
         this.isDragging = true;

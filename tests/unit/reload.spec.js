@@ -32,6 +32,7 @@ describe('reload store module', () => {
         boards: {
           getList: read(() => file.boards.map(metadata)),
           getBoardItems: read((id) => (boardOf(id) ? boardOf(id).items : [])),
+          getBoardById: read((id) => boardOf(id)),
           getRawBoards: read(() => file.boards),
           setActiveBoard: write('setActiveBoard'),
           changeItemsOrder: write('changeItemsOrder'),
@@ -194,12 +195,19 @@ describe('reload store module', () => {
     expect(ids(store.state.boards.boardItems)).to.deep.equal(['4']);
   });
 
+  // vuedraggable emits `change`, then `end` right after it
+  const drop = (source, action, payload) => {
+    const moving = store.dispatch(action, payload);
+    busy(source, false);
+    return moving;
+  };
+
   it('cancels an item move during a pending reload', async () => {
     boardOf('a').items.unshift(item('5'));
     busy('dragItems');
     pending();
 
-    await store.dispatch('itemsOrderChanged', { boardId: 'a', moved: { oldIndex: 0, newIndex: 1 } });
+    await drop('dragItems', 'itemsOrderChanged', { boardId: 'a', moved: { oldIndex: 0, newIndex: 1 } });
 
     expect(writes).to.deep.equal([]);
     expect(ids(store.state.boards.boardItems)).to.deep.equal(['5', '1', '2', '3']);
@@ -210,7 +218,7 @@ describe('reload store module', () => {
     busy('dragBoards');
     pending();
 
-    await store.dispatch('changeBoardsOrder', { oldIndex: 0, newIndex: 1 });
+    await drop('dragBoards', 'changeBoardsOrder', { oldIndex: 0, newIndex: 1 });
 
     expect(writes).to.deep.equal([]);
     expect(ids(store.state.boards.boardsList)).to.deep.equal(['b', 'a']);
@@ -233,7 +241,7 @@ describe('reload store module', () => {
       await refreshWhileStarting(source);
       expect(store.state.reload.isPending).to.equal(true);
 
-      await store.dispatch(action, action === 'itemsOrderChanged' ? { boardId: 'a', moved } : moved);
+      await drop(source, action, action === 'itemsOrderChanged' ? { boardId: 'a', moved } : moved);
       expect(writes).to.deep.equal([]);
     });
   });
@@ -246,13 +254,58 @@ describe('reload store module', () => {
     expect(store.state.reload.isPending).to.equal(true);
   });
 
-  it('does not stay pending for a drag already busy at the start', async () => {
+  it('does not replace the items while one is being dragged', async () => {
+    boardOf('a').items.unshift(item('5'));
+    const fetching = store.dispatch('fetchBoardItems', 'a');
     busy('dragItems');
-    pending();
+    await fetching;
 
+    expect(ids(store.state.boards.boardItems)).to.deep.equal(['1', '2', '3']);
+    expect(store.state.reload.isPending).to.equal(true);
+
+    busy('dragItems', false);
     await refresh('a');
-
+    expect(ids(store.state.boards.boardItems)).to.deep.equal(['5', '1', '2', '3']);
     expect(store.state.reload.isPending).to.equal(false);
+  });
+
+  it('does not replace the boards while one is being dragged', async () => {
+    file.boards.reverse();
+    const fetching = store.dispatch('fetchBoards');
+    busy('dragBoards');
+    await fetching;
+
+    expect(ids(store.state.boards.boardsList)).to.deep.equal(['a', 'b']);
+    expect(store.state.reload.isPending).to.equal(true);
+  });
+
+  it('leaves the board as it is when an item drag starts during a refresh', async () => {
+    const { activeBoard } = store.state.boards;
+    boardOf('a').items.unshift(item('5'));
+
+    await refreshWhileStarting('dragItems');
+
+    expect(store.state.boards.activeBoard).to.equal(activeBoard);
+    expect(ids(store.state.boards.boardItems)).to.deep.equal(['1', '2', '3']);
+  });
+
+  it('does not blank a deleted board while a board is being dragged', async () => {
+    file.boards.shift();
+
+    await refreshWhileStarting('dragBoards');
+
+    expect(ids(store.state.boards.boardItems)).to.deep.equal(['1', '2', '3']);
+    expect(store.state.reload.isPending).to.equal(true);
+  });
+
+  it('opens a board even when remembering it fails, and still rejects', async () => {
+    window.electronAPI.db.boards.setActiveBoard = () => Promise.reject(new Error('BACKLOG_FILE_UNAVAILABLE'));
+    let error;
+
+    await store.dispatch('setActiveBoard', 'b').catch((e) => { error = e; });
+
+    expect(error.message).to.equal('BACKLOG_FILE_UNAVAILABLE');
+    expect(store.state.boards.activeBoard.id).to.equal('b');
   });
 
   it('does not stay pending when new-item text is typed during a refresh', async () => {

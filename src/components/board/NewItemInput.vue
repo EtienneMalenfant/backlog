@@ -18,7 +18,7 @@
                @shortkey="focusOnInput"
                @click="trackCaret"
                @keyup.exact="trackCaret"
-               @keyup.enter="submitNewItem"
+               @keydown.enter="submitOnEnter"
                @keydown.meta.69="showEmoji"
                @keydown.ctrl.69="showEmoji"
                icon="plus"
@@ -168,6 +168,12 @@
           this.focusOnInput();
         });
       },
+      // on keydown, because the Enter that saves an edited item is released in this input
+      submitOnEnter (event) {
+        if (!event.isComposing && !event.repeat) {
+          this.submitNewItem();
+        }
+      },
       async submitNewItem () {
         if (this.isSubmittingNewItem) {
           return;
@@ -177,16 +183,20 @@
           return;
         }
         this.isSubmittingNewItem = true;
+        const text = this.newItem;
         let addedItem;
         try {
-          addedItem = await this.$store.dispatch('addItem', {boardId: this.boardId, newItem: this.newItem});
+          addedItem = await this.$store.dispatch('addItem', {boardId: this.boardId, newItem: text});
         } catch (error) {
           // MainPage shows the message
           return;
         } finally {
           this.isSubmittingNewItem = false;
         }
-        this.newItem = '';
+        // keep what was typed during the save
+        if (this.newItem === text) {
+          this.newItem = '';
+        }
         this.$Message.success(this.$t('board.item_added'));
         await this.$store.dispatch('fetchBoardItems', this.boardId);
         await this.$nextTick();

@@ -178,18 +178,22 @@
           this.turnOffEditing();
           return;
         }
+        const text = this.draftText;
         try {
           await this.$store.dispatch('changeItemVal', {
             boardId: this.boardId,
             itemId: this.itemId,
-            newVal: this.draftText
+            newVal: text
           });
         } catch (error) {
           // MainPage shows the message
           return;
         }
         await this.$store.dispatch('fetchBoardItems', this.boardId);
-        this.turnOffEditing();
+        // stay open with what was typed during the save
+        if (this.draftText === text) {
+          this.turnOffEditing();
+        }
       },
       editItem () {
         this.draftText = this.text;

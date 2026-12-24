@@ -108,13 +108,23 @@ const actions = {
   // resolves true if an item being edited had to be kept on screen
   async fetchBoardItems({commit, state, rootState}, boardId) {
     const items = await boardsRepository.getBoardItems(boardId);
+    // vuedraggable puts the dragged element back by its position in the old list
+    if (rootState.reload.busy.dragItems) {
+      commit("SET_RELOAD_PENDING", true);
+      return false;
+    }
     const kept = missingEditedItems(rootState.reload.busy, boardId, state.boardItems, items);
     kept.forEach(({item, index}) => items.splice(index, 0, item));
     commit("SET_BOARD_ITEMS", items);
     return kept.length > 0;
   },
-  async fetchBoards({commit}) {
+  async fetchBoards({commit, rootState}) {
     const list = await boardsRepository.getList();
+    // as in fetchBoardItems
+    if (rootState.reload.busy.dragBoards) {
+      commit("SET_RELOAD_PENDING", true);
+      return;
+    }
     commit("SET_BOARDS", list);
   },
   async fetchRawBoards({commit}) {
@@ -156,9 +166,13 @@ const actions = {
     return savedBoard.id;
   },
   async setActiveBoard({commit}, boardId) {
-    await boardsRepository.setActiveBoard(boardId);
-    const board = await boardsRepository.getBoardById(boardId);
-    commit("SET_ACTIVE_BOARD", board);
+    try {
+      await boardsRepository.setActiveBoard(boardId);
+    } finally {
+      // the route shows this board even if remembering it failed
+      const board = await boardsRepository.getBoardById(boardId);
+      commit("SET_ACTIVE_BOARD", board);
+    }
   },
   async setFirstBoardAsActiveBoard({commit}) {
     const activeBoard = await boardsRepository.getFirstBoard();

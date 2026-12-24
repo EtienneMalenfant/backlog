@@ -107,7 +107,9 @@
         return this.$store.state.boards.findItem.itemText.toLowerCase();
       },
       filteredBoardItems () {
-        return this.boardItems.filter((item) => item.text.toLowerCase().includes(this.filterString));
+        return this.boardItems.filter((item) => {
+          return this.isBeingEdited(item) || item.text.toLowerCase().includes(this.filterString);
+        });
       },
       isFiltered () {
         return this.$store.state.boards.findItem.itemText.length > 0;
@@ -117,8 +119,12 @@
       }
     },
     methods: {
+      // hiding an item destroys its editor, with the text typed in it
+      isBeingEdited (item) {
+        return Boolean(this.$store.state.reload.busy[`item:${item.id}`]);
+      },
       shouldBeDisplayed (item) {
-        if (!item.isDone) {
+        if (!item.isDone || this.isBeingEdited(item)) {
           return true;
         }
         return this.board.showDone;

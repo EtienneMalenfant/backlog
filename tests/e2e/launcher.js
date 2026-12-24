@@ -238,6 +238,11 @@ function makeApp({ page, electronApp, folder, file, errors }) {
     }),
     async screenshot(name) {
       const target = path.join(RESULTS_DIR, `${name}.png`);
+      // Items slide in, for example. Some animations never end.
+      await page.evaluate(() => Promise.race([
+        Promise.allSettled(document.getAnimations().map((animation) => animation.finished)),
+        new Promise((resolve) => setTimeout(resolve, 2000))
+      ]));
       await page.screenshot({ path: target });
       return target;
     },

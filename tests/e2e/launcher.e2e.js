@@ -101,6 +101,18 @@ test('takes screenshots', async () => {
   });
 });
 
+test('takes screenshots once animations are finished', async () => {
+  await withApp({ boards: boards() }, async (app) => {
+    await app.page.evaluate(() => {
+      const frames = [{ opacity: 0 }, { opacity: 1 }];
+      window.e2eEntrance = document.body.animate(frames, 1000);
+      document.body.animate(frames, { duration: 1000, iterations: Infinity });
+    });
+    await app.screenshot('launcher-test');
+    expect(await app.page.evaluate(() => window.e2eEntrance.playState)).toBe('finished');
+  });
+});
+
 test('fails when the page has an uncaught error', async () => {
   expect(await failure(withApp({ boards: boards() }, async (app) => {
     await app.page.evaluate(() => { setTimeout(() => { throw new Error('page boom'); }); });

@@ -217,6 +217,59 @@ describe('reload store module', () => {
     expect(store.state.boards.activeBoard.id).to.equal('a');
   });
 
+  // starts a refresh and reports the source while it is still in flight
+  const refreshWhileStarting = async (source, value = true) => {
+    pending();
+    const refreshing = refresh('a');
+    busy(source, value);
+    await refreshing;
+  };
+
+  const drags = { dragItems: 'itemsOrderChanged', dragBoards: 'changeBoardsOrder' };
+  Object.entries(drags).forEach(([source, action]) => {
+    it(`stays pending when ${source} starts during a refresh`, async () => {
+      const moved = { oldIndex: 0, newIndex: 1 };
+
+      await refreshWhileStarting(source);
+      expect(store.state.reload.isPending).to.equal(true);
+
+      await store.dispatch(action, action === 'itemsOrderChanged' ? { boardId: 'a', moved } : moved);
+      expect(writes).to.deep.equal([]);
+    });
+  });
+
+  it('stays pending when a drag starts and no boards are left', async () => {
+    file.boards = [];
+
+    await refreshWhileStarting('dragBoards');
+
+    expect(store.state.reload.isPending).to.equal(true);
+  });
+
+  it('does not stay pending for a drag already busy at the start', async () => {
+    busy('dragItems');
+    pending();
+
+    await refresh('a');
+
+    expect(store.state.reload.isPending).to.equal(false);
+  });
+
+  it('does not stay pending when new-item text is typed during a refresh', async () => {
+    await refreshWhileStarting('newItem');
+
+    expect(store.state.reload.isPending).to.equal(false);
+  });
+
+  it('keeps a reload that arrives during a refresh', async () => {
+    pending();
+    const refreshing = refresh('a');
+    pending();
+    await refreshing;
+
+    expect(store.state.reload.isPending).to.equal(true);
+  });
+
   const moves = {
     itemsOrderChanged: (moved) => ({ boardId: 'a', moved }),
     changeBoardsOrder: (moved) => moved,

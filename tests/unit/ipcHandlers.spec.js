@@ -414,6 +414,91 @@ describe('ipcHandlers', () => {
     });
   });
 
+  describe('data written by an old version', () => {
+    const OLD_ITEM = {
+      id: 'Xk3_9aB-2', isDone: false, created: '2018-05-06T07:08:09.000Z', updated: '2018-05-06T07:08:09.000Z', offline: true, text: 'old',
+    };
+
+    beforeEach(() => {
+      fs.writeFileSync(file, JSON.stringify({
+        activeBoard: 'r1F-_x0', boards: [{ id: 'r1F-_x0', label: 'Old', items: [OLD_ITEM, item('2')] }, { id: 'b', label: 'B', items: [] }], appSettings: { language: 'en' },
+      }));
+      initDatabase(file);
+    });
+
+    it('opens with what it lacks', () => {
+      expect(parseFile().syncQueue).to.eql([]);
+      expect(call('db:sync:isSync')).to.equal(false);
+      expect(call('db:settings:hasLanguageProperty')).to.equal(true);
+      expect(call('db:settings:hasKeyBindingsProperty')).to.equal(false);
+      expect(call('db:boards:getBoardItems', 'r1F-_x0')).to.eql([OLD_ITEM, item('2')]);
+    });
+
+    it('lets its items be edited, ticked, moved and deleted', () => {
+      call('db:items:changeItemValue', 'r1F-_x0', OLD_ITEM.id, 'edited');
+      call('db:items:switchIsDone', 'r1F-_x0', OLD_ITEM.id, true);
+      expect(board('r1F-_x0').items[0]).to.deep.include({ ...OLD_ITEM, text: 'edited', isDone: true, updated: board('r1F-_x0').items[0].updated });
+      call('db:boards:moveItemToBottom', 'r1F-_x0', OLD_ITEM.id);
+      expect(itemIds('r1F-_x0')).to.eql(['2', OLD_ITEM.id]);
+      call('db:boards:moveItemToTop', 'r1F-_x0', OLD_ITEM.id);
+      expect(itemIds('r1F-_x0')).to.eql([OLD_ITEM.id, '2']);
+      call('db:boards:moveItemToBoard', 'r1F-_x0', 'b', OLD_ITEM.id);
+      expect(itemIds('b')).to.eql([OLD_ITEM.id]);
+      call('db:items:removeItem', 'b', OLD_ITEM.id);
+      expect(itemIds('b')).to.eql([]);
+    });
+  });
+
+  describe('new boards and items', () => {
+    it('get different ids', () => {
+      const first = call('db:boards:addItemToBegin', 'a', 'x');
+      const last = call('db:boards:addItemToEnd', 'a', 'y');
+      const added = call('db:boards:addNewBoard', 'C', { prependNewItems: true });
+      expect(new Set([first.id, last.id, added.id]).size).to.equal(3);
+      expect(itemIds('a')).to.eql([first.id, '1', '2', '3', last.id]);
+      expect(board(added.id)).to.deep.include({ label: 'C', prependNewItem: true, items: [] });
+    });
+
+    it('duplicates a board without sharing its items', () => {
+      const copy = call('db:boards:duplicateBoard', 'a', 'Copy');
+      call('db:items:changeItemValue', copy.id, '1', 'changed');
+      expect(board('a').items[0].text).to.equal('item 1');
+      expect(board(copy.id).items[0].text).to.equal('changed');
+    });
+  });
+
+  it('gives copies, which do not change the data', () => {
+    call('db:boards:getRawBoards')[0].label = 'changed';
+    call('db:boards:getBoardById', 'a').items.pop();
+    call('db:boards:getItems', 'a').pop();
+    call('db:boards:getFirstBoard').label = 'changed';
+    call('db:settings:getAppSettings').language = 'changed';
+    expect(call('db:boards:getState')).to.eql(seed());
+  });
+
+  it('finds nothing in a missing board', () => {
+    expect(call('db:boards:getBoardItems', 'gone')).to.eql([]);
+    expect(call('db:boards:getItems', 'gone')).to.equal(undefined);
+    expect(call('db:boards:getBoardById', 'gone')).to.equal(undefined);
+  });
+
+  it('empties the sync queue', () => {
+    edit((state) => { state.syncQueue = ['all', { boardId: 'a' }]; });
+    call('db:sync:resetQueue');
+    expect(parseFile().syncQueue).to.eql([]);
+  });
+
+  it('saves settings one by one', () => {
+    call('db:settings:addKeyBinding', 'showKeymap', { win: ['ctrl', 'k'], mac: ['meta', 'k'] });
+    call('db:settings:updateKeyBinding', 'showKeymap', ['ctrl', 'j'], false);
+    call('db:settings:updateKeyBinding', 'showKeymap', ['meta', 'j'], true);
+    call('db:settings:updateAppSettings', { darkTheme: true });
+    call('db:sync:updateLastSync', 5);
+    expect(parseFile().appSettings).to.eql({
+      ...seed().appSettings, keyBindings: { showKeymap: { win: ['ctrl', 'j'], mac: ['meta', 'j'] } }, darkTheme: true, lastSync: 5,
+    });
+  });
+
   it('imports boards with their items', () => {
     call('db:boards:importDbFromJSON', [{ label: 'C', prependNewItem: false, items: [item('x'), item('y')] }]);
     const imported = parseFile().boards[2];

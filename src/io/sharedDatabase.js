@@ -3,7 +3,7 @@
 // are reloaded before a save instead of being overwritten.
 
 import fs from 'fs';
-import low from 'lowdb';
+import { LowSync } from 'lowdb';
 
 // File errors are recognised by this prefix: Electron only passes `message` over IPC.
 export const FILE_UNAVAILABLE = 'BACKLOG_FILE_UNAVAILABLE';
@@ -122,18 +122,18 @@ export function openSharedDatabase(filePath, createDefaults) {
     return state;
   }
 
-  const opened = open();
-  const db = low({
-    read: () => opened,
+  const db = new LowSync({
+    // reloading is done by refresh()
+    read: () => null,
     write: (state) => {
       if (saving) dirty = true;
       else writeText(serialize(state));
     },
-  });
+  }, open());
 
   function load(state) {
     fillMissing(state, createDefaults());
-    db.setState(state);
+    db.data = state;
   }
 
   // Returns true if the file had changed and was reloaded.
@@ -169,7 +169,7 @@ export function openSharedDatabase(filePath, createDefaults) {
     try {
       const result = fn();
       if (dirty) {
-        const newText = serialize(db.getState());
+        const newText = serialize(db.data);
         // rewriting the same text would make an old copy look newer to sync tools
         if (newText !== lastText) writeText(newText);
       }

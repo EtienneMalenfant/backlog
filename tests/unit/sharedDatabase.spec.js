@@ -40,12 +40,12 @@ describe('sharedDatabase', () => {
       const partial = JSON.stringify({ activeBoard: 'default', boards: [] });
       fs.writeFileSync(file, partial);
       const shared = openSharedDatabase(file, createDefaults);
-      expect(shared.db.get('syncQueue').value()).to.eql([]);
+      expect(shared.db.data.syncQueue).to.eql([]);
       expect(parseFile().syncQueue).to.eql([]);
 
       fs.writeFileSync(file, partial);
       expect(shared.refresh()).to.equal(true);
-      expect(shared.db.get('syncQueue').value()).to.eql([]);
+      expect(shared.db.data.syncQueue).to.eql([]);
       expect(readFile()).to.equal(partial);
     });
 
@@ -82,8 +82,11 @@ describe('sharedDatabase', () => {
 
   describe('once open', () => {
     let shared;
-    const add = (id) => () => shared.db.get('boards[0].items').push({ id }).write();
-    const memoryItems = () => shared.db.get('boards[0].items').value();
+    const add = (id) => () => {
+      shared.db.data.boards[0].items.push({ id });
+      shared.db.write();
+    };
+    const memoryItems = () => shared.db.data.boards[0].items;
 
     beforeEach(() => {
       shared = openSharedDatabase(file, createDefaults);
@@ -165,7 +168,11 @@ describe('sharedDatabase', () => {
       fs.utimesSync(file, past, past);
       const before = readFile();
 
-      const result = shared.save(() => shared.db.set('activeBoard', 'default').write());
+      const result = shared.save(() => {
+        shared.db.data.activeBoard = 'default';
+        shared.db.write();
+        return shared.db.data;
+      });
 
       expect(result.activeBoard).to.equal('default');
       expect(fs.statSync(file).mtimeMs).to.equal(past.getTime());
@@ -324,10 +331,10 @@ describe('sharedDatabase', () => {
           expect(() => shared.refresh()).to.throw(FILE_UNAVAILABLE);
           expect(() => shared.save(add('mine'))).to.throw(FILE_UNAVAILABLE);
           expect(fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : null).to.equal(text);
-          expect(shared.db.get('boards[0].items').value()).to.eql([]);
+          expect(shared.db.data.boards[0].items).to.eql([]);
           fs.writeFileSync(file, good);
           shared.save(add('mine'));
-          expect(shared.db.get('boards[0].items').value()).to.eql([{ id: 'mine' }]);
+          expect(shared.db.data.boards[0].items).to.eql([{ id: 'mine' }]);
         });
       });
   });

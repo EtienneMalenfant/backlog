@@ -1,9 +1,8 @@
 'use strict';
 
+import { randomUUID } from 'crypto';
 import fs from 'fs';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
-import lodashId from 'lodash-id';
-import shortid from 'shortid';
 import { create as createDiffPatcher } from 'jsondiffpatch/with-text-diffs';
 import { openSharedDatabase, FILE_UNAVAILABLE } from './sharedDatabase';
 
@@ -71,7 +70,6 @@ let db;
 export function initDatabase(userDataPath) {
   shared = openSharedDatabase(userDataPath, createDefaults);
   db = shared.db;
-  db._.mixin(lodashId);
 }
 
 // ─── Outside changes (made to the file by another computer) ────────────────────
@@ -109,123 +107,130 @@ function handleSave(channel, fn, { cancelIfChanged } = {}) {
   });
 }
 
-// ─── Internal helpers: boards and items deleted by another computer ────────────
+// ─── Internal helpers ──────────────────────────────────────────────────────────
 
-function boardExists(boardId) {
-  return db.get('boards').some({ id: boardId }).value();
+function findById(list, id) {
+  return list.find((element) => element.id === id);
 }
 
+function removeById(list, id) {
+  list.splice(list.findIndex((element) => element.id === id), 1);
+}
+
+function findBoard(boardId) {
+  return findById(db.data.boards, boardId);
+}
+
+// Boards and items may have been deleted by another computer.
+
 function requireBoard(boardId) {
-  if (!boardExists(boardId)) throw new Error(BOARD_MISSING);
-  return db.get('boards').find({ id: boardId });
+  const board = findBoard(boardId);
+  if (!board) throw new Error(BOARD_MISSING);
+  return board;
 }
 
 // False too when the whole board is gone.
 function itemExists(boardId, itemId) {
-  return db.get('boards').find({ id: boardId }).get('items').some({ id: itemId }).value();
+  const board = findBoard(boardId);
+  return !!board && !!findById(board.items, itemId);
+}
+
+function createItem(props) {
+  return {
+    id: randomUUID(),
+    isDone: false,
+    created: new Date(),
+    updated: new Date(),
+    offline: true,
+    ...props,
+  };
 }
 
 // ─── Internal helper: sync queue ───────────────────────────────────────────────
 
 function _isSync() {
-  if (!db.get('appSettings.token').value()) return false;
-  return !!db.get('appSettings.token').value().length && !!db.get('appSettings.username').value();
+  const { token, username } = db.data.appSettings;
+  return !!token && !!username;
 }
 
 function _addAllToSyncQueue() {
   if (!_isSync()) return;
-  return db.get('syncQueue').push('all').write();
+  db.data.syncQueue.push('all');
+  db.write();
 }
 
 function _addToSyncQueue(oldBoardVal, newBoardVal) {
   if (!_isSync()) return;
   const delta = jsDiff.diff(oldBoardVal, newBoardVal);
   if (delta) {
-    return db.get('syncQueue').push({
+    db.data.syncQueue.push({
       boardId: oldBoardVal.id,
       updated: new Date(),
       delta,
-    }).write();
+    });
+    db.write();
   }
+}
+
+// Applies change to a board, then saves it and records the difference for the sync.
+function changeBoard(board, change) {
+  const oldBoardVal = structuredClone(board);
+  change();
+  db.write();
+  _addToSyncQueue(oldBoardVal, structuredClone(board));
 }
 
 // ─── Boards repository (main-process) ──────────────────────────────────────────
 
 function boardsAddItemToBegin(boardId, text) {
   const board = requireBoard(boardId);
-  const newItem = {
-    id: shortid.generate(),
-    isDone: false,
-    created: new Date(),
-    updated: new Date(),
-    offline: true,
-    text,
-  };
-  board.assign({ updated: new Date() }).write();
-  const oldBoardVal = board.cloneDeep().value();
-  board.get('items').unshift(newItem).write();
-  const newBoardVal = board.cloneDeep().value();
-  _addToSyncQueue(oldBoardVal, newBoardVal);
+  const newItem = createItem({ text });
+  board.updated = new Date();
+  changeBoard(board, () => board.items.unshift(newItem));
   return newItem;
 }
 
 function boardsAddItemToEnd(boardId, text, created, isDone) {
   const board = requireBoard(boardId);
-  board.assign({ updated: new Date() }).write();
-  const oldBoardVal = board.cloneDeep().value();
-  const writeAction = board.get('items').insert({
-    isDone: isDone || false,
-    created: created || new Date(),
-    updated: new Date(),
-    offline: true,
-    text,
-  }).write();
-  const newBoardVal = board.cloneDeep().value();
-  _addToSyncQueue(oldBoardVal, newBoardVal);
-  return writeAction;
+  const newItem = createItem({ text, isDone: isDone || false, created: created || new Date() });
+  board.updated = new Date();
+  changeBoard(board, () => board.items.push(newItem));
+  return newItem;
+}
+
+function insertBoard(props) {
+  const board = { id: randomUUID(), showDone: false, showProgress: false, offline: true, ...props };
+  db.data.boards.push(board);
+  db.write();
+  _addAllToSyncQueue();
+  return board;
 }
 
 function boardsAddNewBoard(boardName, defaults) {
-  const boards = db.get('boards');
-  const oldBoardsVal = boards.cloneDeep().value();
-  const res = boards.insert({
+  return insertBoard({
     label: boardName,
-    showDone: false,
-    showProgress: false,
     prependNewItem: defaults.prependNewItems,
     items: [],
     updated: new Date(),
     created: new Date(),
-    offline: true,
-  }).write();
-  const newBoardsVal = boards.cloneDeep().value();
-  _addAllToSyncQueue(oldBoardsVal, newBoardsVal);
-  return res;
+  });
 }
 
 function boardsSaveBoardsArray(boardsArray, syncSource) {
-  const boards = db.get('boards');
-  const oldBoardsVal = boards.cloneDeep().value();
   boardsArray.forEach((board) => { board.updated = new Date(); });
-  const res = db.set('boards', boardsArray).write();
-  const newBoardsVal = boards.cloneDeep().value();
-  if (!syncSource) {
-    _addAllToSyncQueue(oldBoardsVal, newBoardsVal);
-  }
-  return res;
+  db.data.boards = boardsArray;
+  db.write();
+  if (!syncSource) _addAllToSyncQueue();
 }
 
 function boardsSaveItemsArray(boardId, items) {
   const board = requireBoard(boardId);
-  const oldBoardVal = board.cloneDeep().value();
-  const res = board.set('items', items).write();
-  const newBoardVal = board.cloneDeep().value();
-  _addToSyncQueue(oldBoardVal, newBoardVal);
-  return res;
+  changeBoard(board, () => { board.items = items; });
+  return board;
 }
 
 function boardsChangeBoardsOrder(movedElement) {
-  const allBoards = db.get('boards').cloneDeep().value();
+  const allBoards = structuredClone(db.data.boards);
   const movedItem = allBoards.splice(movedElement.oldIndex, 1)[0];
   if (!movedItem) return;
   allBoards.splice(movedElement.newIndex, 0, movedItem);
@@ -233,7 +238,7 @@ function boardsChangeBoardsOrder(movedElement) {
 }
 
 function boardsChangeItemsOrder(boardId, movedElement) {
-  const items = requireBoard(boardId).get('items').cloneDeep().value();
+  const items = structuredClone(requireBoard(boardId).items);
   const movedItem = items.splice(movedElement.oldIndex, 1)[0];
   if (!movedItem) return;
   items.splice(movedElement.newIndex, 0, movedItem);
@@ -242,42 +247,32 @@ function boardsChangeItemsOrder(boardId, movedElement) {
 
 function boardsDuplicateBoard(boardId, newName) {
   requireBoard(boardId);
-  const boards = db.get('boards');
-  const oldBoardsVal = boards.cloneDeep().value();
-  const items = boardsGetBoardItems(boardId);
-  const res = boards.insert({
+  return insertBoard({
     label: newName,
-    showDone: false,
-    showProgress: false,
     prependNewItem: false,
-    items,
-    offline: true,
-  }).write();
-  const newBoardsVal = boards.cloneDeep().value();
-  _addAllToSyncQueue(oldBoardsVal, newBoardsVal);
-  return res;
+    items: boardsGetBoardItems(boardId),
+  });
 }
 
 function boardsGetActiveBoard() {
-  return db.get('activeBoard').cloneDeep().value();
+  return db.data.activeBoard;
 }
 
 function boardsGetBoardById(boardId) {
-  const board = db.get('boards').getById(boardId);
-  return board ? board.cloneDeep().value() : null;
+  return structuredClone(findBoard(boardId));
 }
 
 function boardsGetBoardItems(boardId) {
-  const board = db.get('boards').getById(boardId).cloneDeep().value();
-  return board ? board.items : [];
+  return boardsGetItems(boardId) || [];
 }
 
 function boardsGetFirstBoard() {
-  return db.get('boards').first().cloneDeep().value();
+  return structuredClone(db.data.boards[0]);
 }
 
 function boardsGetItems(boardId) {
-  return db.get('boards').getById(boardId).get('items').cloneDeep().value();
+  const board = findBoard(boardId);
+  return board && structuredClone(board.items);
 }
 
 function boardsGetList() {
@@ -288,7 +283,7 @@ function boardsGetList() {
     const res = Math.round((doneItemsCount(board.items) / board.items.length) * 100);
     return isNaN(res) ? 0 : res;
   }
-  return db.get('boards').cloneDeep().value().map((board) => ({
+  return db.data.boards.map((board) => ({
     id: board.id,
     label: board.label,
     progress: progressCount(board),
@@ -299,11 +294,11 @@ function boardsGetList() {
 }
 
 function boardsGetRawBoards() {
-  return db.get('boards').cloneDeep().value();
+  return structuredClone(db.data.boards);
 }
 
 function boardsGetState() {
-  return db.getState();
+  return db.data;
 }
 
 function boardsImportDbFromJSON(boards) {
@@ -318,12 +313,11 @@ function boardsImportDbFromJSON(boards) {
 function boardsMoveItemToBoard(srcBoardId, dstBoardId, itemId) {
   if (srcBoardId === dstBoardId) return;
   if (!itemExists(srcBoardId, itemId)) return;
-  const items = requireBoard(srcBoardId).get('items').cloneDeep().value();
-  const dstItems = requireBoard(dstBoardId).get('items').cloneDeep().value();
-  const index = items.findIndex((item) => item.id === itemId);
-  const item = items.find((item) => item.id === itemId);
+  const srcItems = structuredClone(requireBoard(srcBoardId).items);
+  const dstItems = structuredClone(requireBoard(dstBoardId).items);
+  const item = findById(srcItems, itemId);
   item.updated = new Date();
-  const srcItems = [...items.slice(0, index), ...items.slice(index + 1)];
+  removeById(srcItems, itemId);
   dstItems.push(item);
   boardsSaveItemsArray(srcBoardId, srcItems);
   boardsSaveItemsArray(dstBoardId, dstItems);
@@ -331,141 +325,116 @@ function boardsMoveItemToBoard(srcBoardId, dstBoardId, itemId) {
 
 function boardsMoveItemToBottom(boardId, itemId) {
   if (!itemExists(boardId, itemId)) return;
-  const board = requireBoard(boardId);
-  const items = board.get('items').value();
-  const index = items.findIndex((item) => item.id === itemId);
-  const item = items.splice(index, 1)[0];
+  const { items } = requireBoard(boardId);
+  const item = findById(items, itemId);
   item.updated = new Date();
+  removeById(items, itemId);
   items.push(item);
   boardsSaveItemsArray(boardId, items);
 }
 
 function boardsMoveItemToTop(boardId, itemId) {
   if (!itemExists(boardId, itemId)) return;
-  const board = requireBoard(boardId);
-  const items = board.get('items').value();
-  const index = items.findIndex((item) => item.id === itemId);
-  const item = items.splice(index, 1)[0];
+  const { items } = requireBoard(boardId);
+  const item = findById(items, itemId);
   item.updated = new Date();
+  removeById(items, itemId);
   items.unshift(item);
   boardsSaveItemsArray(boardId, items);
 }
 
 function boardsRemoveBoard(boardId) {
-  if (!boardExists(boardId)) return;
-  const boards = db.get('boards');
-  const oldBoardsVal = boards.cloneDeep().value();
-  db.get('boards').remove({ id: boardId }).write();
-  const newBoardsVal = boards.cloneDeep().value();
-  _addAllToSyncQueue(oldBoardsVal, newBoardsVal);
+  if (!findBoard(boardId)) return;
+  removeById(db.data.boards, boardId);
+  db.write();
+  _addAllToSyncQueue();
 }
 
 function boardsRenameBoard(boardId, value) {
-  requireBoard(boardId);
-  const boards = db.get('boards');
-  const oldBoardsVal = boards.cloneDeep().value();
-  const res = boards.updateById(boardId, { label: value, updated: new Date() }).write();
-  const newBoardsVal = boards.cloneDeep().value();
-  _addAllToSyncQueue(oldBoardsVal, newBoardsVal);
-  return res;
+  const board = requireBoard(boardId);
+  Object.assign(board, { label: value, updated: new Date() });
+  db.write();
+  _addAllToSyncQueue();
+  return board;
 }
 
 function boardsSetActiveBoard(boardId) {
-  if (!boardExists(boardId)) return;
-  db.set('activeBoard', boardId).write();
+  if (!findBoard(boardId)) return;
+  db.data.activeBoard = boardId;
+  db.write();
 }
 
 function boardsSwitchShowDone(boardId, value) {
   const board = requireBoard(boardId);
-  const oldBoardVal = board.cloneDeep().value();
-  const res = board.assign({ showDone: value }).write();
-  const newBoardVal = board.cloneDeep().value();
-  _addToSyncQueue(oldBoardVal, newBoardVal);
-  return res;
+  changeBoard(board, () => { board.showDone = value; });
+  return board;
 }
 
 // ─── Items repository (main-process) ───────────────────────────────────────────
 
 function itemsChangeItemValue(boardId, itemId, itemVal) {
   const board = requireBoard(boardId);
-  board.assign({ updated: new Date() }).write();
-  const oldBoardVal = board.cloneDeep().value();
-  if (itemExists(boardId, itemId)) {
-    board.get('items').find({ id: itemId }).assign({ text: itemVal, updated: new Date() }).write();
-  } else {
-    // Deleted by another computer during the edit: add it back.
-    board.get('items').push({
-      id: itemId,
-      isDone: false,
-      created: new Date(),
-      updated: new Date(),
-      offline: true,
-      text: itemVal,
-    }).write();
-  }
-  const newBoardVal = board.cloneDeep().value();
-  _addToSyncQueue(oldBoardVal, newBoardVal);
+  board.updated = new Date();
+  changeBoard(board, () => {
+    const item = findById(board.items, itemId);
+    if (item) {
+      Object.assign(item, { text: itemVal, updated: new Date() });
+    } else {
+      // Deleted by another computer during the edit: add it back.
+      board.items.push(createItem({ id: itemId, text: itemVal }));
+    }
+  });
 }
 
 function itemsRemoveItem(boardId, itemId) {
   if (!itemExists(boardId, itemId)) return;
   const board = requireBoard(boardId);
-  board.assign({ updated: new Date() }).write();
-  const oldBoardVal = board.cloneDeep().value();
-  board.get('items').remove({ id: itemId }).write();
-  const newBoardVal = board.cloneDeep().value();
-  _addToSyncQueue(oldBoardVal, newBoardVal);
+  board.updated = new Date();
+  changeBoard(board, () => removeById(board.items, itemId));
 }
 
 function itemsSwitchIsDone(boardId, itemId, value) {
   if (!itemExists(boardId, itemId)) return;
   const board = requireBoard(boardId);
-  board.assign({ updated: new Date() }).write();
-  const oldBoardVal = board.cloneDeep().value();
-  const res = board.get('items').find({ id: itemId }).assign({ isDone: value, updated: new Date() }).write();
-  const newBoardVal = board.cloneDeep().value();
-  _addToSyncQueue(oldBoardVal, newBoardVal);
-  return res;
+  const item = findById(board.items, itemId);
+  board.updated = new Date();
+  changeBoard(board, () => Object.assign(item, { isDone: value, updated: new Date() }));
+  return item;
 }
 
 function itemsSwitchPrependNewItem(boardId, value) {
   const board = requireBoard(boardId);
-  const oldBoardVal = board.cloneDeep().value();
-  const res = board.assign({ prependNewItem: value }).write();
-  const newBoardVal = board.cloneDeep().value();
-  _addToSyncQueue(oldBoardVal, newBoardVal);
-  return res;
+  changeBoard(board, () => { board.prependNewItem = value; });
+  return board;
 }
 
 function itemsSwitchShowProgress(boardId, val) {
   const board = requireBoard(boardId);
-  const oldBoardVal = board.cloneDeep().value();
-  const res = board.assign({ showProgress: val }).write();
-  const newBoardVal = board.cloneDeep().value();
-  _addToSyncQueue(oldBoardVal, newBoardVal);
-  return res;
+  changeBoard(board, () => { board.showProgress = val; });
+  return board;
 }
 
 // ─── Settings repository (main-process) ────────────────────────────────────────
 
 function settingsAddKeyBinding(keyId, keyCombinations) {
-  return db.get('appSettings.keyBindings').set(keyId, keyCombinations).write();
+  db.data.appSettings.keyBindings[keyId] = keyCombinations;
+  db.write();
 }
 
 function settingsGetAppSettings() {
-  return db.get('appSettings').cloneDeep().value();
+  return structuredClone(db.data.appSettings);
 }
 
 function settingsGetKeyBindings() {
-  return db.get('appSettings.keyBindings').cloneDeep().value();
+  return structuredClone(db.data.appSettings.keyBindings);
 }
 
 function settingsHasKeyBindingsProperty() {
-  return db.has('appSettings.keyBindings').value();
+  return Object.hasOwn(db.data.appSettings, 'keyBindings');
 }
 
 function settingsHasLanguageProperty() {
-  return db.has('appSettings.language').value();
+  return Object.hasOwn(db.data.appSettings, 'language');
 }
 
 function settingsSetupKeyBindings() {
@@ -473,28 +442,28 @@ function settingsSetupKeyBindings() {
 }
 
 function settingsUpdateAppSettings(updateProp) {
-  return db.get('appSettings').assign(updateProp).write();
+  Object.assign(db.data.appSettings, updateProp);
+  db.write();
 }
 
 function settingsUpdateKeyBinding(keyId, combination, isMac) {
-  if (isMac) {
-    return db.get(`appSettings.keyBindings.${keyId}`).set('mac', combination).write();
-  }
-  return db.get(`appSettings.keyBindings.${keyId}`).set('win', combination).write();
+  db.data.appSettings.keyBindings[keyId][isMac ? 'mac' : 'win'] = combination;
+  db.write();
 }
 
 // ─── Sync repository (main-process, queue operations only) ─────────────────────
 
 function syncResetQueue() {
-  db.get('syncQueue').remove().write();
+  db.data.syncQueue = [];
+  db.write();
 }
 
 function syncUpdateLastSync(syncDate) {
-  db.get('appSettings').assign({ lastSync: syncDate }).write();
+  settingsUpdateAppSettings({ lastSync: syncDate });
 }
 
 function syncGetSyncQueue() {
-  return db.get('syncQueue').value();
+  return db.data.syncQueue;
 }
 
 // ─── Register all IPC handlers ─────────────────────────────────────────────────

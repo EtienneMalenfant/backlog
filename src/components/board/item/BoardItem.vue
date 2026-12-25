@@ -11,7 +11,7 @@
                    ref="emojiPicker"
                    v-if="emojiPicker"/>
     </Transition>
-    <textarea-autosize
+    <AutosizeTextarea
       v-if="isEditing"
       v-model="draftText"
       ref="inputEdit"
@@ -29,7 +29,7 @@
       @keyup.exact.native="trackCaret"
       :class="{'slideInDown' : isEditing}"
     >
-    </textarea-autosize>
+    </AutosizeTextarea>
 
     <Button type="primary"
             v-if="isEditing"
@@ -97,6 +97,7 @@
   import keyShortcutMixin from './../../../keyShortcutStringMixin';
   import EmojiPicker from './../EmojiPicker';
   import EmojiButton from './EmojiButton';
+  import AutosizeTextarea from './../../AutosizeTextarea';
 
 
   const md = new MarkdownIt({
@@ -105,7 +106,7 @@
 
   export default {
     name: 'board-item',
-    components: {BoardItemCalendar, ActionButtons, EmojiButton, EmojiPicker},
+    components: {AutosizeTextarea, BoardItemCalendar, ActionButtons, EmojiButton, EmojiPicker},
     mixins: [keyShortcutMixin],
     props: ['boardId', 'itemId', 'isDone', 'text', 'created'],
     data () {

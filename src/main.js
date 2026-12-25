@@ -2,7 +2,7 @@ import Vue from 'vue';
 import VueRouter from 'vue-router';
 import store from './store';
 import App from './App';
-import VueShortkey from 'vue-shortkey';
+import {shortkeyDirective} from './shortkey';
 import VueI18n from 'vue-i18n';
 import en from './i18n/en';
 import zh from './i18n/zh';
@@ -23,7 +23,6 @@ import {
   Tooltip,
 } from 'iview';
 import BoardContent from './components/board/BoardContent.vue';
-import VueTextareaAutosize from 'vue-textarea-autosize';
 
 const messages = {
   en: en,
@@ -54,8 +53,7 @@ Object.defineProperties(Vue.prototype, {
     },
   },
 });
-Vue.use(VueShortkey);
-Vue.use(VueTextareaAutosize);
+Vue.directive('shortkey', shortkeyDirective);
 Vue.component('Button', Button);
 Vue.component('Icon', Icon);
 Vue.component('Tooltip', Tooltip);

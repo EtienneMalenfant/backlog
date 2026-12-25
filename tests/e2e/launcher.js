@@ -297,6 +297,10 @@ function makeApp({ page, electronApp, folder, file, errors }) {
       await page.screenshot({ path: target });
       return target;
     },
+    // The path chosen from now on in the save and open dialogs, which are otherwise cancelled.
+    answerDialogs: ({ save, open }) => electronApp.evaluate((electron, answers) => {
+      global.e2eDialogAnswers = answers;
+    }, { save, open }),
     openedLinks: () => electronApp.evaluate(() => global.e2eOpenedLinks)
   };
 }

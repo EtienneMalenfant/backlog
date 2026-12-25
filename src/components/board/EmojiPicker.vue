@@ -135,7 +135,7 @@
         const el = document.querySelector('.emoji-icon.active');
         if (el) {
           var options = {
-            container: '.emoji-simplebar-container .simplebar-content',
+            container: '.emoji-simplebar-container .simplebar-content-wrapper',
             easing: 'linear',
             offset: -60,
             force: true,

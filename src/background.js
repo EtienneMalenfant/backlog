@@ -4,7 +4,6 @@
 import {app, BrowserWindow, dialog, Menu, protocol} from 'electron';
 import {createProtocol} from 'vue-cli-plugin-electron-builder/lib';
 import windowRepository from './io/windowRepository';
-import installExtension, { VUEJS_DEVTOOLS } from 'electron-devtools-installer';
 import { checkForOutsideChanges, initDatabase, registerIpcHandlers } from './io/ipcHandlers'
 import { FILE_UNAVAILABLE } from './io/sharedDatabase';
 import en from './i18n/en.json';
@@ -110,14 +109,6 @@ app.on('ready', async() => {
   }
   registerIpcHandlers(app.getVersion(), userDataPath);
 
-  if (isDevelopment && !process.env.IS_TEST) {
-    // Install Vue Devtools
-    try {
-      //await installExtension(VUEJS_DEVTOOLS)
-    } catch (e) {
-      console.error('Vue Devtools failed to install:', e.toString());
-    }
-  }
   createWindow(userDataPath);
 });
 

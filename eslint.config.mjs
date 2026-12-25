@@ -3,7 +3,7 @@ import vue from 'eslint-plugin-vue';
 import globals from 'globals';
 
 export default [
-  { ignores: ['dist/', 'dist_electron/', '.superpowers/'] },
+  { ignores: ['dist/', 'dist_electron/', 'builds_history/', '.superpowers/'] },
   js.configs.recommended,
   ...vue.configs['flat/essential'],
   {
@@ -17,11 +17,11 @@ export default [
     }
   },
   {
-    files: ['src/background.js', 'src/preload.js', 'src/io/**', 'tests/**', '*.mjs'],
+    files: ['src/background.js', 'src/preload.js', 'src/io/**', 'tests/**', 'build/**', '*.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } }
   },
   {
-    files: ['tests/e2e/**'],
+    files: ['tests/e2e/**', 'build/**'],
     languageOptions: { sourceType: 'commonjs' }
   }
 ];

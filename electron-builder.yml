@@ -4,3 +4,4 @@ files:
   - dist/**
   # the dependencies are inside dist/
   - '!node_modules/**'
+afterPack: build/linuxLauncher.js

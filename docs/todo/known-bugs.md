@@ -1,7 +1,7 @@
 # Known bugs
 
 Found on 2026-12-25 during the package upgrade, and not fixed there. All of them except
-the first two were already in the app before the upgrade.
+the first one were already in the app before the upgrade.
 
 "Seen" means reproduced in the running app; "read" means found in the code only.
 
@@ -14,15 +14,6 @@ of `ENOENT…`. A file that cannot be read on import should get the same prefix 
 
 - Where: `createBackup` and `importBackup` in `SettingsModal.vue`, which show `err.message`.
 - Fix: remove the `Error invoking remote method '…': Error: ` prefix before showing it.
-
-### On Wayland, the window does not reopen where it was (read)
-
-Apps cannot choose their position on Wayland, so only the size is restored. The position
-is still saved on every move, so the stored one may be overwritten by a wrong one.
-
-- Where: `src/background.js`. Electron uses Wayland natively since version 38.
-- Decision to make: accept it, or force X11 with the `ozone-platform=x11` switch, which
-  gives up native Wayland.
 
 ## Boards and items
 

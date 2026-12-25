@@ -12,6 +12,7 @@ Use Node 24.
 npm install
 npm run serve              # run the Electron app in dev with hot reload
 npm run build              # package the app into dist_electron/
+BACKLOG_LINUX_DISPLAY=wayland npm run build  # same, on native Wayland instead of X11 (Linux)
 npm run lint               # lints AND auto-fixes files
 npx eslint .               # lint without modifying files
 npm run test:unit          # all unit specs
@@ -59,6 +60,8 @@ Vue component → Vuex action (src/store/modules) → renderer repository (src/r
 Main-process file and database code lives in `src/io/`. Files in `src/repositories/` are thin async IPC wrappers; the real database logic is all in `src/io/ipcHandlers.js`. Adding a database operation means touching the function and its `db:<boards|items|settings|sync>:<name>` registration in `ipcHandlers.js` (`handleSave` if it changes the database, `ipcMain.handle` if it only reads), then `preload.js`, the repository, and the Vuex action.
 
 `src/background.js` is the main-process entry: it initializes the database and registers IPC handlers before creating the frameless window (`TopBar.vue` replaces the native title bar).
+
+On Linux, the packaged app runs on X11 by default, because a Wayland app cannot put its window back where it was. Electron makes that choice before `background.js` runs, so `build/linuxLauncher.js` (an electron-builder `afterPack` hook) replaces the executable with a script that adds `--ozone-platform=x11`. `npm run serve` does not go through it.
 
 ### Persistence
 

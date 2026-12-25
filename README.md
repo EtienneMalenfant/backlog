@@ -51,6 +51,10 @@ npm run serve
 # Compiles and minifies for production
 npm run build
 
+# On Linux, the app runs on X11 so that its window reopens where it was.
+# To build it for native Wayland instead:
+BACKLOG_LINUX_DISPLAY=wayland npm run build
+
 # Lints and fixes files
 npm run lint
 

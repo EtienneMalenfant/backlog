@@ -33,13 +33,13 @@ It's free and opensource application under **MIT** license. You can do whatever 
 
 # Technical
 #### How ?
-This application is built with [Electron](https://electron.atom.io) and web technologies (javascript, css, html) more specifically: [Vue.js](https://vuejs.org). UI toolkit is [iView](https://www.iviewui.com/)
+This application is built with [Electron](https://electron.atom.io) and web technologies (javascript, css, html) more specifically: [Vue.js](https://vuejs.org). UI toolkit is [View UI Plus](https://www.iviewui.com/view-ui-plus/)
 
 #### Build Setup
 You can build it yourself instead of downloading executable.
 
 ##### Node version
-`18`
+`24`
 
 ``` bash
 # install dependencies
@@ -57,6 +57,3 @@ npm run lint
 # Run your unit tests
 npm run test:unit
 ```
-
-### Customize configuration
-See [Configuration Reference](https://cli.vuejs.org/config/).

@@ -60,7 +60,7 @@ Commit `CHANGELOG.md` alone, with the message `Update changelog`.
 
 ## 3. Set the version
 
-The version is `<last tag>-<n>`, where `n` is the number of commits on `master` since that tag, plus 1 for this branch, which is squash merged into a single commit. With `2.0.1` as the last tag and 3 commits on `master` since, it is `2.0.1-4`.
+The version is `<next>-<n>`. `next` is the last tag with its patch number raised by 1, because `2.0.1-4` would sort before `2.0.1`. `n` is the number of commits on `master` since that tag, plus 1 for this branch, which is squash merged into a single commit. With `2.0.1` as the last tag and 3 commits on `master` since, it is `2.0.2-4`.
 
 Every PR gets it, even one without a changelog entry. Always count on `origin/master`, never the commits of the branch:
 
@@ -68,7 +68,8 @@ Every PR gets it, even one without a changelog entry. Always count on `origin/ma
 git fetch origin --tags
 TAG=$(git describe --tags --abbrev=0 origin/master)
 N=$(( $(git rev-list --count --first-parent $TAG..origin/master) + 1 ))
-npm version "$TAG-$N" --no-git-tag-version --allow-same-version
+NEXT="${TAG%.*}.$(( ${TAG##*.} + 1 ))"
+npm version "$NEXT-$N" --no-git-tag-version --allow-same-version
 ```
 
 This updates `package.json` and `package-lock.json`. If they changed, commit these two files alone, with the message `Set version to <version>`. Never create a tag: only releases have one.

@@ -5,7 +5,7 @@ description: Use when the user is ready to open a pull request on this repositor
 
 # Prepare PR
 
-Add the changelog entry, then give the user a title and description to paste. The user pushes and opens the PR.
+Add the changelog entry, push the branch, then give the user a title and description to paste. The user opens the PR.
 
 ## 1. Read the branch
 
@@ -56,13 +56,23 @@ Put each entry under one of the existing categories, creating its heading if mis
 
 Write for someone who uses the app: one short line, no file names, no final period. `Technical` is for changes worth noting that users don't see, such as an Electron upgrade.
 
-Commit `CHANGELOG.md` alone, with the message `Update changelog`. Do not push.
+Commit `CHANGELOG.md` alone, with the message `Update changelog`.
 
-## 3. Give the title and description
+## 3. Push
+
+Once the last commit is made, push the branch. Using this skill is the user's agreement to that push, so don't ask again:
+
+```bash
+git push -u origin HEAD
+```
+
+Push even when the changelog needed no commit. Never push `master`, and never force: if the push is refused, stop and show the user why.
+
+## 4. Give the title and description
 
 Reply with these parts, in this order:
 
 1. One line: the base branch used, and the changelog lines added (or why there are none).
 2. The title in its own code block: imperative, under 70 characters, no final period.
 3. The description in a `markdown` code block (use a four-backtick fence if it contains code): one or two sentences on what changes and why, then a short bullet list of the notable changes, then how it was tested, only if you know it was. End it with the attribution line for pull requests if the session gives one.
-4. Anything the user must do or know first, such as unpushed commits or uncommitted changes.
+4. Anything the user must do or know first, such as a refused push or uncommitted changes.

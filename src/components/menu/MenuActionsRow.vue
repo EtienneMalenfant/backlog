@@ -61,7 +61,7 @@
 
 <script>
   import keyShortcutMixin from "./../../keyShortcutStringMixin";
-  import CloudSyncIcon from "./../../assets/icon/CloudSyncIcon";
+  import CloudSyncIcon from "./../../assets/icon/CloudSyncIcon.vue";
 
   export default {
     name: "MenuActionsRow",

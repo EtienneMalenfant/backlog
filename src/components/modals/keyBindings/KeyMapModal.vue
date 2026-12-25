@@ -16,8 +16,8 @@
 </template>
 
 <script>
-  import WindowsKeys from './WindowsKeys';
-  import MacKeys from './MacKeys';
+  import WindowsKeys from './WindowsKeys.vue';
+  import MacKeys from './MacKeys.vue';
 
   export default {
     name: 'KeyMapModal',

@@ -58,11 +58,11 @@
 
 <script>
   import BoardItem from './item/BoardItem.vue';
-  import StatusBar from './StatusBar';
-  import NewItemInput from './NewItemInput';
+  import StatusBar from './StatusBar.vue';
+  import NewItemInput from './NewItemInput.vue';
   import VueScrollTo from 'vue-scrollto';
   import draggable from 'vuedraggable';
-  import BoardSettings from './boardSettingsBar/BoardSettings';
+  import BoardSettings from './boardSettingsBar/BoardSettings.vue';
 
   export default {
     name: 'BoardContent',

@@ -53,9 +53,9 @@
 
 <script>
   import boardsRepository from "@/repositories/boardsRepository";
-  import GeneralSettings from "./GeneralSettings";
-  import UpdatesCheckSettings from "./UpdatesCheckSettings";
-  import DatabaseLocation from "./DatabaseLocation";
+  import GeneralSettings from "./GeneralSettings.vue";
+  import UpdatesCheckSettings from "./UpdatesCheckSettings.vue";
+  import DatabaseLocation from "./DatabaseLocation.vue";
 
   export default {
     name: "settings-modal",

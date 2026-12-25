@@ -54,8 +54,8 @@
 <script>
   import {Switch} from 'iview';
   import keyShortcutMixin from './../../keyShortcutStringMixin';
-  import EmojiPicker from './EmojiPicker';
-  import EmojiButton from './item/EmojiButton';
+  import EmojiPicker from './EmojiPicker.vue';
+  import EmojiButton from './item/EmojiButton.vue';
 
   export default {
     name: 'NewItemInput',
@@ -215,7 +215,7 @@
     z-index: 100;
   }
 
-  .emoji-btn >>> i {
+  .emoji-btn :deep(i) {
     margin-top: 1px;
   }
 

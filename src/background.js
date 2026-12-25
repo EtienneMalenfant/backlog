@@ -1,8 +1,7 @@
 'use strict';
-/* global __static */
 
 import {app, BrowserWindow, dialog, Menu, protocol} from 'electron';
-import {createProtocol} from 'vue-cli-plugin-electron-builder/lib';
+import { registerAppProtocol } from './io/appProtocol';
 import windowRepository from './io/windowRepository';
 import { checkForOutsideChanges, initDatabase, registerIpcHandlers } from './io/ipcHandlers'
 import { FILE_UNAVAILABLE } from './io/sharedDatabase';
@@ -10,10 +9,11 @@ import en from './i18n/en.json';
 
 
 import path from 'path';
+import icon from '../public/icon.png?asset';
 import electronContextMenu from 'electron-context-menu';
 electronContextMenu();
 
-const isDevelopment = process.env.NODE_ENV !== 'production';
+const isDevelopment = import.meta.env.DEV;
 
 const windowSettings = windowRepository(path.join(app.getPath('userData'), 'window.json'));
 
@@ -29,12 +29,12 @@ protocol.registerSchemesAsPrivileged([{scheme: 'app', privileges: {standard: tru
 function createWindow(userDataPath) {
   windowSettings.updateWindowState({minWidth: 600});
   const windowConfig = windowSettings.getWindowState();
-  windowConfig.icon = path.join(__static, 'icon.png');
+  windowConfig.icon = icon;
   windowConfig.frame = false;
   windowConfig.webPreferences = {
     nodeIntegration: false,
     contextIsolation: true,
-    preload: path.join(__dirname, 'preload.js')
+    preload: path.join(__dirname, '../preload/preload.js')
   };
 
   // Create the browser window.
@@ -47,12 +47,12 @@ function createWindow(userDataPath) {
     win.removeMenu();
   }
 
-  if (process.env.WEBPACK_DEV_SERVER_URL) {
+  if (process.env.ELECTRON_RENDERER_URL) {
     // Load the url of the dev server if in development mode
-    win.loadURL(process.env.WEBPACK_DEV_SERVER_URL);
+    win.loadURL(process.env.ELECTRON_RENDERER_URL);
     if (!process.env.IS_TEST) win.webContents.openDevTools();
   } else {
-    createProtocol('app');
+    registerAppProtocol(path.join(__dirname, '../renderer'));
     // Load the index.html when not in development
     win.loadURL('app://./index.html');
   }

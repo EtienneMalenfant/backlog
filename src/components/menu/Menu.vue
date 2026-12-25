@@ -30,9 +30,9 @@
   import simplebar from 'simplebar-vue';
   import 'simplebar/dist/simplebar.min.css';
 
-  import MenuRow from './MenuRow';
-  import BoardsTitleRow from './MenuTitleRow';
-  import BoardsActionsRow from './MenuActionsRow';
+  import MenuRow from './MenuRow.vue';
+  import BoardsTitleRow from './MenuTitleRow.vue';
+  import BoardsActionsRow from './MenuActionsRow.vue';
 
   export default {
     name: 'Menu',
@@ -45,7 +45,7 @@
     created () {
       let draggedItemId;
       let sourceBoardId;
-      document.addEventListener('dragstart', () => {
+      document.addEventListener('dragstart', (event) => {
         draggedItemId = event.target.dataset.id;
         sourceBoardId = event.target.dataset.boardid;
       });

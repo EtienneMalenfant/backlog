@@ -1,14 +1,14 @@
 import Vue from 'vue';
 import VueRouter from 'vue-router';
 import store from './store';
-import App from './App';
+import App from './App.vue';
 import {shortkeyDirective} from './shortkey';
 import VueI18n from 'vue-i18n';
-import en from './i18n/en';
-import zh from './i18n/zh';
-import pl from './i18n/pl';
-import ptBR from './i18n/pt-BR';
-import hr from './i18n/hr';
+import en from './i18n/en.json';
+import zh from './i18n/zh.json';
+import pl from './i18n/pl.json';
+import ptBR from './i18n/pt-BR.json';
+import hr from './i18n/hr.json';
 import {
   Button,
   Checkbox,
@@ -42,7 +42,6 @@ const i18n = new VueI18n({
 import 'autolink-js';
 
 Vue.config.productionTip = false;
-Vue.config.devtools = process.env.NODE_ENV !== 'production';
 
 const EventBus = new Vue();
 

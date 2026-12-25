@@ -6,18 +6,18 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '../..');
-// Inside the project, or the built app does not find its modules.
 const OUTPUT_DIR = path.join(ROOT, 'dist_electron');
-const BUILD_DIR = path.join(OUTPUT_DIR, 'e2e');
-const APP_DIR = path.join(BUILD_DIR, 'bundled');
+// Not dist/, which `npm run serve` and `npm run build` write to.
+const APP_DIR = path.join(OUTPUT_DIR, 'e2e');
 const RESULTS_DIR = path.join(OUTPUT_DIR, 'e2e-results');
 const FINGERPRINT_FILE = path.join(OUTPUT_DIR, 'e2e.fingerprint');
+const MAIN_FILE = 'main/background.js';
 const LOCK_FILE = path.join(OUTPUT_DIR, 'e2e.lock');
 const TIME_LIMIT = 5 * 60 * 1000;
 
 const SOURCE_DIRS = ['src', 'public'];
 const SOURCE_FILES = [
-  'package.json', 'package-lock.json', 'vue.config.js', 'babel.config.js', 'postcss.config.js', '.browserslistrc'
+  'package.json', 'package-lock.json', 'electron.vite.config.mjs', 'index.html'
 ];
 
 function listFiles(dir) {
@@ -42,7 +42,7 @@ function fingerprint(root) {
 }
 
 function isComplete() {
-  return ['background.js', 'preload.js', 'index.html'].every((name) => fs.existsSync(path.join(APP_DIR, name)));
+  return [MAIN_FILE, 'preload/preload.js', 'renderer/index.html'].every((name) => fs.existsSync(path.join(APP_DIR, name)));
 }
 
 function isUpToDate(current) {
@@ -61,12 +61,14 @@ function buildIfChanged() {
   fs.rmSync(APP_DIR, { recursive: true, force: true });
   const { status } = spawnSync(
     'npx',
-    ['vue-cli-service', 'electron:build', '--skipElectronBuild', '--dest', path.relative(ROOT, BUILD_DIR)],
-    // Playwright Test sets NODE_ENV=test, which would replace Electron with the unit test stub.
+    ['electron-vite', 'build', '--outDir', path.relative(ROOT, APP_DIR)],
+    // Playwright Test sets NODE_ENV=test
     { cwd: ROOT, env: { ...process.env, NODE_ENV: 'production' }, stdio: ['ignore', 2, 2] }
   );
-  // The status is 0 even when the main process or the preload failed to build.
   if (status !== 0 || !isComplete()) return false;
+  // Electron takes the name of the data folder, the version and the main file from there.
+  const { name, productName, version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8'));
+  fs.writeFileSync(path.join(APP_DIR, 'package.json'), JSON.stringify({ name, productName, version, main: MAIN_FILE }));
   fs.writeFileSync(FINGERPRINT_FILE, current);
   return true;
 }

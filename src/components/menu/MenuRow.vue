@@ -23,7 +23,7 @@
 </template>
 
 <script>
-  import MenuMoreBtn from "./MenuMoreBtn";
+  import MenuMoreBtn from "./MenuMoreBtn.vue";
 
   export default {
     name: "MenuRow",

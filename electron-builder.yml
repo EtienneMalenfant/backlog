@@ -1,0 +1,6 @@
+directories:
+  output: dist_electron
+files:
+  - dist/**
+  # the dependencies are inside dist/
+  - '!node_modules/**'

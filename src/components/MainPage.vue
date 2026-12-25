@@ -20,16 +20,16 @@
 </template>
 
 <script>
-  import BoardsMenu from './menu/Menu';
-  import NewBoardModal from './modals/NewBoardModal';
-  import RenameBoardModal from './modals/RenameBoardModal';
-  import SettingsModal from './modals/settings/SettingsModal';
-  import FindItemModal from './modals/FindItemModal';
-  import KeyMapModal from './modals/keyBindings/KeyMapModal';
-  import DuplicateBoardModal from './modals/DuplicateBoardModal';
-  import CloudModal from './modals/CloudModal';
+  import BoardsMenu from './menu/Menu.vue';
+  import NewBoardModal from './modals/NewBoardModal.vue';
+  import RenameBoardModal from './modals/RenameBoardModal.vue';
+  import SettingsModal from './modals/settings/SettingsModal.vue';
+  import FindItemModal from './modals/FindItemModal.vue';
+  import KeyMapModal from './modals/keyBindings/KeyMapModal.vue';
+  import DuplicateBoardModal from './modals/DuplicateBoardModal.vue';
+  import CloudModal from './modals/CloudModal.vue';
   import cloudMixin from './../cloudMixin';
-  import LanguageModal from './modals/LanguageModal';
+  import LanguageModal from './modals/LanguageModal.vue';
 
 
   export default {

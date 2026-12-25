@@ -91,13 +91,13 @@
 </template>
 
 <script>
-  import ActionButtons from './ActionButtons';
+  import ActionButtons from './ActionButtons.vue';
   import MarkdownIt from 'markdown-it';
-  import BoardItemCalendar from './BoardItemCalendar';
+  import BoardItemCalendar from './BoardItemCalendar.vue';
   import keyShortcutMixin from './../../../keyShortcutStringMixin';
-  import EmojiPicker from './../EmojiPicker';
-  import EmojiButton from './EmojiButton';
-  import AutosizeTextarea from './../../AutosizeTextarea';
+  import EmojiPicker from './../EmojiPicker.vue';
+  import EmojiButton from './EmojiButton.vue';
+  import AutosizeTextarea from './../../AutosizeTextarea.vue';
 
 
   const md = new MarkdownIt({
@@ -288,7 +288,7 @@
   };
 </script>
 
-<style scoped lang="scss">
+<style scoped lang="less">
 
   .emoji-btn {
     position: absolute;
@@ -297,7 +297,7 @@
     z-index: 100;
   }
 
-  .emoji-btn ::v-deep i {
+  .emoji-btn :deep(i) {
     margin-top: 1px;
   }
 
@@ -436,7 +436,7 @@
     color: var(--text-link-hover) !important;
   }
 
-  .item ::v-deep .link {
+  .item :deep(.link) {
     color: var(--text-link-alt);
     font-style: italic;
     cursor: pointer;
@@ -447,7 +447,7 @@
     transition: all .3s;
   }
 
-  .item ::v-deep .link:hover {
+  .item :deep(.link:hover) {
     color: var(--text-link-hover);
   }
 

@@ -88,11 +88,11 @@
     transition: all .3s;
   }
 
-  .icon-more >>> i {
+  .icon-more :deep(i) {
     transition: all .3s;
   }
 
-  .icon-more >>> i:hover {
+  .icon-more :deep(i:hover) {
     transform: rotate(90deg);
   }
 </style>

@@ -66,7 +66,7 @@
 </template>
 
 <script>
-  import KeyBinding from "./KeyBinding";
+  import KeyBinding from "./KeyBinding.vue";
 
   export default {
     name: "WindowsKeys",

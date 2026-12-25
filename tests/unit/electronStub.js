@@ -1,4 +1,4 @@
-// Stand-in for `electron` in specs (aliased in vue.config.js).
+// Stand-in for `electron` in specs (aliased in vitest.config.mjs).
 
 // Functions registered with ipcMain.handle, by channel.
 export const handlers = {};

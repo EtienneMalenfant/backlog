@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { bind, unbind } from '@/shortkey';
 
 describe('shortkey', () => {

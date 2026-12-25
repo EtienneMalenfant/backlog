@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import Vue from 'vue';
 import Vuex from 'vuex';
 import { createLocalVue, mount } from '@vue/test-utils';
@@ -30,6 +30,7 @@ describe('settings', () => {
   let locale;
   let localVue;
   let previousApi;
+  let mounted;
   // called at each save; rejects to make it fail
   let onSave;
 
@@ -90,6 +91,8 @@ describe('settings', () => {
   });
 
   afterEach(() => {
+    if (mounted) mounted.destroy();
+    mounted = null;
     window.electronAPI = previousApi;
   });
 
@@ -102,9 +105,13 @@ describe('settings', () => {
       error: ({ content }) => messages.push(['error', content]),
     },
   });
-  const mountWith = (component) => mount(component, {
-    localVue, mocks: mocks(), stubs: ['Input', 'Button'],
-  });
+  // in the page, or its checkboxes would not react to clicks
+  const mountWith = (component) => {
+    mounted = mount(component, {
+      localVue, mocks: mocks(), stubs: ['Input', 'Button'], attachTo: document.body,
+    });
+    return mounted;
+  };
 
   describe('database location', () => {
     const shown = () => store.state.settings.dbLocation;

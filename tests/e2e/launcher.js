@@ -214,7 +214,7 @@ async function start(run, options) {
   fs.symlinkSync(run.file, path.join(userData, 'backlog.json'));
 
   const env = { ...process.env, XDG_CONFIG_HOME: path.join(run.folder, 'config'), BACKLOG_E2E_LOG: run.logFile };
-  ['WAYLAND_DISPLAY', 'WEBPACK_DEV_SERVER_URL', 'ELECTRON_RUN_AS_NODE', 'NODE_ENV'].forEach((name) => delete env[name]);
+  ['WAYLAND_DISPLAY', 'ELECTRON_RENDERER_URL', 'ELECTRON_RUN_AS_NODE', 'NODE_ENV'].forEach((name) => delete env[name]);
   env.DISPLAY = await startScreen(run, env);
 
   // No executablePath: Playwright would skip its own startup hook.

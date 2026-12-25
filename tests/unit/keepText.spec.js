@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+import { describe, it, expect } from 'vitest';
 import Vue from 'vue';
 import { createLocalVue, shallowMount } from '@vue/test-utils';
 import BoardContent from '@/components/board/BoardContent.vue';

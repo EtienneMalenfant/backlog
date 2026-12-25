@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import Vue from 'vue';
 import Vuex from 'vuex';
 import boards from '@/store/modules/boards';

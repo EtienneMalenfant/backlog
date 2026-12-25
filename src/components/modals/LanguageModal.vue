@@ -23,6 +23,8 @@
 </template>
 
 <script>
+  const FLAGS = import.meta.glob('/src/assets/flags/*.svg', {eager: true, import: 'default'});
+
   export default {
     name: "LanguageModal",
     computed: {
@@ -47,7 +49,7 @@
         this.$i18n.locale = code;
       },
       getImage(code) {
-        return require(`./../../assets/flags/${code}.svg`);
+        return FLAGS[`/src/assets/flags/${code}.svg`];
       },
       isLangActive(code) {
         if (!this.selectedLanguage && code === "en") {

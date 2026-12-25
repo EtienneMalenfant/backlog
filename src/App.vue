@@ -7,10 +7,10 @@
 </template>
 
 <script>
-  import MainPage from "./components/MainPage";
-  import TopBar from "./components/TopBar";
+  import MainPage from "./components/MainPage.vue";
+  import TopBar from "./components/TopBar.vue";
   import "./theme/default-theme.less";
-  import GlobalKeybindings from "./components/GlobalKeyBindings";
+  import GlobalKeybindings from "./components/GlobalKeyBindings.vue";
   import cloudMixin from "./cloudMixin";
 
   export default {
@@ -47,7 +47,7 @@
 </script>
 
 <style>
-  @import url('~animate.css');
+  @import 'animate.css';
 
   * {
     box-sizing: border-box;

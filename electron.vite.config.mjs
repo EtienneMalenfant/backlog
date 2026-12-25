@@ -9,7 +9,7 @@ const bundle = (name, input) => ({
   build: {
     outDir: `dist/${name}`,
     externalizeDeps: false,
-    rollupOptions: { input: { [input]: fromRoot(`src/${input}.js`) } }
+    rolldownOptions: { input: { [input]: fromRoot(`src/${input}.js`) } }
   }
 });
 
@@ -27,7 +27,7 @@ export default defineConfig({
     },
     build: {
       outDir: 'dist/renderer',
-      rollupOptions: { input: fromRoot('index.html') }
+      rolldownOptions: { input: fromRoot('index.html') }
     },
     optimizeDeps: { entries: ['index.html'] },
     server: { watch: { ignored: ['**/dist/**', '**/dist_electron/**', '**/.superpowers/**'] } }

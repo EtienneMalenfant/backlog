@@ -42,7 +42,7 @@
     "simplebar-vue": "^2.4.2",
     "sortablejs": "^1.15.7",
     "view-ui-plus": "^1.3.24",
-    "vite": "^7.3.8",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "vue": "^3.5.48",
     "vue-eslint-parser": "^10.5.1",

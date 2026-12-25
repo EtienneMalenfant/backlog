@@ -1,12 +1,9 @@
-import { expect } from 'chai';
-import Vue from 'vue';
-import Vuex from 'vuex';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createStore } from 'vuex';
 import boards from '@/store/modules/boards';
 import cloud from '@/store/modules/cloud';
 import reload from '@/store/modules/reload';
 import settings from '@/store/modules/settings';
-
-Vue.use(Vuex);
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const fresh = (module) => ({ ...module, state: clone(module.state) });
@@ -70,7 +67,7 @@ describe('reload store module', () => {
       appSettings: { darkTheme: false, keyBindings: {}, token: '', username: '' },
     };
     window.electronAPI = stubApi();
-    store = new Vuex.Store({
+    store = createStore({
       modules: {
         boards: fresh(boards),
         cloud: fresh(cloud),

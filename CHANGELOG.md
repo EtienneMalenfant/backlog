@@ -5,6 +5,15 @@
 ### Improvements
 - Changes made on another computer sharing the same backlog file now show up without a restart and are no longer overwritten
 
+### Fixes
+- Items dragged while some are hidden or filtered out now land where they were dropped
+- The last used emoji are remembered, and the emoji list follows the arrow keys
+- The window to rename a board keeps the focus when its board opens behind it
+
+### Technical
+- Migrated to Electron 45, which needs Windows 10 or macOS 13 at least
+- Migrated to Vue 3 and updated all packages
+
 ## 2.0.1
 
 ## Improvements

@@ -16,7 +16,7 @@ function write(name, text) {
 test.beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'backlog-build-'));
   write('src/a.js', '1');
-  write('public/index.html', '<html></html>');
+  write('public/icon.png', 'icon');
   write('package.json', '{}');
 });
 
@@ -48,7 +48,7 @@ test('fingerprint changes when a source is added, renamed or deleted', () => {
 
 test('fingerprint changes when the build settings change', () => {
   const before = fingerprint(root);
-  write('vue.config.js', 'module.exports = {};');
+  write('electron.vite.config.mjs', 'module.exports = {};');
   expect(fingerprint(root)).not.toBe(before);
 });
 
@@ -59,31 +59,29 @@ test('fingerprint ignores files outside the build inputs', () => {
   expect(fingerprint(root)).toBe(before);
 });
 
-// vue-cli-service ends with status 0 when only the main process or the preload fails to build.
 test('a build that lacks a file fails, shows why and is not recorded', () => {
   fs.mkdirSync(path.join(root, 'tests/e2e'), { recursive: true });
   fs.copyFileSync(require.resolve('./build'), path.join(root, 'tests/e2e/build.js'));
   const build = (files) => {
-    write('node_modules/.bin/vue-cli-service', `#!/bin/sh
+    write('node_modules/.bin/electron-vite', `#!/bin/sh
       echo "the reason"
-      mkdir -p dist_electron/e2e/bundled
-      cd dist_electron/e2e/bundled && touch ${files}`);
-    fs.chmodSync(path.join(root, 'node_modules/.bin/vue-cli-service'), 0o755);
+      mkdir -p dist_electron/e2e && cd dist_electron/e2e
+      mkdir -p main preload renderer && touch ${files}`);
+    fs.chmodSync(path.join(root, 'node_modules/.bin/electron-vite'), 0o755);
     return spawnSync(process.execPath, ['tests/e2e/build.js'], { cwd: root, encoding: 'utf-8' });
   };
 
-  expect(build('background.js preload.js index.html').status).toBe(0);
+  expect(build('main/background.js preload/preload.js renderer/index.html').status).toBe(0);
   write('src/a.js', '2');
   // preload.js is still there from the previous build
-  const failed = build('background.js index.html');
+  const failed = build('main/background.js renderer/index.html');
   expect(failed.status).toBe(1);
   expect(failed.stderr).toContain('the reason');
-  expect(build('background.js index.html').status).toBe(1);
-  expect(build('background.js preload.js index.html').status).toBe(0);
+  expect(build('main/background.js renderer/index.html').status).toBe(1);
+  expect(build('main/background.js preload/preload.js renderer/index.html').status).toBe(0);
 });
 
-// Playwright Test sets NODE_ENV=test, which swaps Electron for a stub in vue.config.js.
-test('the build is a real one, not the unit test stub', () => {
-  const main = fs.readFileSync(path.join(APP_DIR, 'background.js'), 'utf-8');
+test('the build uses the real Electron, not the unit test stub', () => {
+  const main = fs.readFileSync(path.join(APP_DIR, 'main/background.js'), 'utf-8');
   expect(main).toContain('require("electron")');
 });

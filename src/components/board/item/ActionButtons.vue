@@ -3,20 +3,22 @@
     <Dropdown @on-click="handleClick" :transfer="true">
     <Icon type="ios-more-outline" size="24"/>
 
-    <DropdownMenu slot="list" class="dropdown-menu">
-      <DropdownItem name="moveToTop">
-       <Icon type="ios-arrow-dropup"/>
-          {{$t("item.move_to_top")}}
-      </DropdownItem>
-      <DropdownItem name="moveToBottom">
-        <Icon type="ios-arrow-dropdown"/>
-          {{$t("item.move_to_bottom")}}
-      </DropdownItem>
-      <DropdownItem class="delete-btn" name="remove">
-        <Icon type="ios-trash-outline"/>
-          {{$t("item.delete")}}
-      </DropdownItem>
-    </DropdownMenu>
+    <template #list>
+      <DropdownMenu class="dropdown-menu">
+        <DropdownItem name="moveToTop">
+         <Icon type="ios-arrow-dropup"/>
+            {{$t("item.move_to_top")}}
+        </DropdownItem>
+        <DropdownItem name="moveToBottom">
+          <Icon type="ios-arrow-dropdown"/>
+            {{$t("item.move_to_bottom")}}
+        </DropdownItem>
+        <DropdownItem class="delete-btn" name="remove">
+          <Icon type="ios-trash-outline"/>
+            {{$t("item.delete")}}
+        </DropdownItem>
+      </DropdownMenu>
+    </template>
   </Dropdown>
   </span>
 </template>
@@ -24,6 +26,7 @@
 <script>
   export default {
     name: "ActionButtons",
+    emits: ["remove", "moveToTop", "moveToBottom"],
     methods: {
       handleClick(val) {
         switch (val) {

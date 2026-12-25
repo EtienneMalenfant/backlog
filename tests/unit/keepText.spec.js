@@ -1,6 +1,5 @@
-import { expect } from 'chai';
-import Vue from 'vue';
-import { createLocalVue, shallowMount } from '@vue/test-utils';
+import { describe, it, expect } from 'vitest';
+import { mount, shallowMount } from '@vue/test-utils';
 import BoardContent from '@/components/board/BoardContent.vue';
 import NewItemInput from '@/components/board/NewItemInput.vue';
 import BoardItem from '@/components/board/item/BoardItem.vue';
@@ -74,15 +73,16 @@ describe('keeping text when a save fails', () => {
   describe('NewItemInput keys', () => {
     const press = (type, init) => {
       let submits = 0;
-      const localVue = createLocalVue();
-      localVue.directive('shortkey', {});
-      const wrapper = shallowMount(NewItemInput, {
-        localVue,
-        stubs: ['Tooltip'],
-        methods: { submitNewItem() { submits += 1; } },
+      const component = {
+        ...NewItemInput,
+        methods: { ...NewItemInput.methods, submitNewItem() { submits += 1; } },
+      };
+      const wrapper = shallowMount(component, { global: {
+        stubs: ['Tooltip', 'i-switch'],
+        directives: { shortkey: {} },
         mocks: {
           $t: (key) => key,
-          $bus: { $on() {} },
+          $bus: { $on() {}, $off() {} },
           $route: { params: { boardId: 'a' } },
           $store: {
             commit() {},
@@ -94,10 +94,10 @@ describe('keeping text when a save fails', () => {
             },
           },
         },
-      });
+      } });
       const event = new window.KeyboardEvent(type, { key: 'Enter', ...init });
       wrapper.find('input').element.dispatchEvent(event);
-      wrapper.destroy();
+      wrapper.unmount();
       return submits;
     };
 
@@ -163,12 +163,13 @@ describe('keeping text when a save fails', () => {
   });
 
   describe('BoardContent', () => {
-    const board = ({ busy = {}, filter = '' } = {}) => new Vue({
+    const board = ({ busy = {}, filter = '' } = {}) => mount({
       ...BoardContent,
       created() {},
-      render: (h) => h(),
-      beforeCreate() {
-        this.$store = {
+      render: () => null,
+    }, {
+      global: { mocks: {
+        $store: {
           state: {
             boards: {
               activeBoard: { showDone: false },
@@ -177,10 +178,10 @@ describe('keeping text when a save fails', () => {
             },
             reload: { busy },
           },
-        };
-      },
-    });
-    const displayed = (vm) => vm.filteredBoardItems.filter(vm.shouldBeDisplayed).map(({ id }) => id);
+        },
+      } },
+    }).vm;
+    const displayed = (vm) => vm.displayedItems.map(({ id }) => id);
     const editing = { 'item:1': { boardId: 'a', itemId: '1' } };
 
     it('hides done items', () => {
@@ -196,10 +197,10 @@ describe('keeping text when a save fails', () => {
     });
   });
 
-  describe('Menu.boardsRearranged', () => {
+  describe('Menu.boardMoved', () => {
     const rearrange = async (results) => {
       const vm = fakeComponent({}, results);
-      await Menu.methods.boardsRearranged.call(vm, { moved: {} });
+      await Menu.methods.boardMoved.call(vm, {});
       return vm.names();
     };
 

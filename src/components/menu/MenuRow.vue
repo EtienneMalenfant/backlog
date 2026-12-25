@@ -1,6 +1,6 @@
 <template>
   <div class="board-row-container">
-    <router-link :to="'/board/'+boardId">
+    <router-link :to="'/board/'+boardId" :class="{'router-link-active': isShown}">
       <div class="board-row"
            :data-id="boardId"
            :class="{'isDragging': isDragging}"
@@ -23,13 +23,17 @@
 </template>
 
 <script>
-  import MenuMoreBtn from "./MenuMoreBtn";
+  import MenuMoreBtn from "./MenuMoreBtn.vue";
 
   export default {
     name: "MenuRow",
     components: {MenuMoreBtn},
     props: ["boardId", "label", "progress", "isDragging", "showProgress"],
     computed: {
+      // the router does not see the link as active when the address also has an item
+      isShown() {
+        return this.$route.params.boardId === this.boardId;
+      },
       activeBoard: {
         set(value) {
           this.$store.dispatch("setActiveBoard", value);

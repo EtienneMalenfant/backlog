@@ -1,7 +1,7 @@
 export default {
   methods: {
     charsReplacer (str) {
-      return this.$options.filters.shiftTextReplacer(this.$options.filters.metaTextReplacer(str))
+      return str.replace('META', '⌘').replace('SHIFT', '⇧')
     },
     shortcutString (shortcutId) {
       if (!this.$store.state.settings.keyBindings[shortcutId]) {

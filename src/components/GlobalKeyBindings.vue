@@ -39,23 +39,18 @@
     },
     methods: {
       activateNextTab () {
-        const activeTabDOM = document.querySelector('a.router-link-active');
-        const nextTab = activeTabDOM.parentElement.nextSibling;
-        if (nextTab) {
-          const routePath = nextTab.children[0].hash.substring(1, nextTab.children[0].hash.length);
-          const boardId = routePath.split('/')[2];
-          this.$router.push(routePath);
-          this.$store.dispatch('setActiveBoard', boardId);
-        }
+        this.activateTab(1);
       },
       activatePreviousTab () {
-        const activeTabDOM = document.querySelector('a.router-link-active');
-        const prevTab = activeTabDOM.parentElement.previousSibling;
-        if (prevTab) {
-          const routePath = prevTab.children[0].hash.substring(1, prevTab.children[0].hash.length);
-          const boardId = routePath.split('/')[2];
-          this.$router.push(routePath);
-          this.$store.dispatch('setActiveBoard', boardId);
+        this.activateTab(-1);
+      },
+      activateTab (offset) {
+        const {boardsList} = this.$store.state.boards;
+        const current = boardsList.findIndex((board) => board.id === this.$route.params.boardId);
+        const board = current === -1 ? undefined : boardsList[current + offset];
+        if (board) {
+          this.$router.push(`/board/${board.id}`);
+          this.$store.dispatch('setActiveBoard', board.id);
         }
       },
       showKeymap () {

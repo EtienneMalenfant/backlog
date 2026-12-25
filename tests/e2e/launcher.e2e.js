@@ -246,3 +246,18 @@ test('refuses to start on another system', async () => {
     Object.defineProperty(process, 'platform', platform);
   }
 });
+
+test('opens a new window after the last one was closed, as on macOS', async () => {
+  await withApp({ boards: boards() }, async ({ electronApp }) => {
+    const opened = electronApp.waitForEvent('window');
+    await electronApp.evaluate(({ app, BrowserWindow }) => {
+      app.removeAllListeners('window-all-closed');
+      app.on('window-all-closed', () => {});
+      const [win] = BrowserWindow.getAllWindows();
+      win.once('closed', () => setImmediate(() => app.emit('activate')));
+      setImmediate(() => win.close());
+    });
+    const page = await opened;
+    await expect(page.locator('.item-text')).toHaveText(['one', 'two']);
+  });
+});

@@ -111,7 +111,7 @@ const actions = {
   // resolves true if an item being edited had to be kept on screen
   async fetchBoardItems({commit, state, rootState}, boardId) {
     const items = await boardsRepository.getBoardItems(boardId);
-    // vuedraggable puts the dragged element back by its position in the old list
+    // SortableList puts the dragged element back where it was in the old list
     if (rootState.reload.busy.dragItems) {
       commit("SET_RELOAD_PENDING", true);
       return false;
@@ -163,7 +163,9 @@ const actions = {
     await boardsRepository.renameBoard(boardId, newName);
   },
   async saveNewBoard({commit, dispatch, rootState}, boardName) {
-    const savedBoard = await boardsRepository.addNewBoard(boardName, rootState.settings);
+    // the store's objects are proxies, which cannot be sent to the main process
+    const {prependNewItems} = rootState.settings;
+    const savedBoard = await boardsRepository.addNewBoard(boardName, {prependNewItems});
     await dispatch("fetchBoards");
     commit("SET_ACTIVE_BOARD", savedBoard);
     return savedBoard.id;

@@ -1,8 +1,7 @@
-import { expect } from 'chai';
-import Vue from 'vue';
-import Vuex from 'vuex';
-import { createLocalVue, mount } from '@vue/test-utils';
-import { Checkbox } from 'iview';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createStore } from 'vuex';
+import { mount } from '@vue/test-utils';
+import { Checkbox } from 'view-ui-plus';
 import boards from '@/store/modules/boards';
 import cloud from '@/store/modules/cloud';
 import reload from '@/store/modules/reload';
@@ -13,8 +12,6 @@ import SettingsModal from '@/components/modals/settings/SettingsModal.vue';
 import UpdatesCheckSettings from '@/components/modals/settings/UpdatesCheckSettings.vue';
 import KeyMapModal from '@/components/modals/keyBindings/KeyMapModal.vue';
 import LanguageModal from '@/components/modals/LanguageModal.vue';
-
-Vue.use(Vuex);
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const fresh = (module) => ({ ...module, state: clone(module.state) });
@@ -28,8 +25,8 @@ describe('settings', () => {
   let writes;
   let messages;
   let locale;
-  let localVue;
   let previousApi;
+  let mounted;
   // called at each save; rejects to make it fail
   let onSave;
 
@@ -77,7 +74,7 @@ describe('settings', () => {
         },
       },
     };
-    store = new Vuex.Store({
+    store = createStore({
       modules: {
         boards: fresh(boards),
         cloud: fresh(cloud),
@@ -85,11 +82,11 @@ describe('settings', () => {
         settings: fresh(settings),
       },
     });
-    localVue = createLocalVue();
-    localVue.component('Checkbox', Checkbox);
   });
 
   afterEach(() => {
+    if (mounted) mounted.unmount();
+    mounted = null;
     window.electronAPI = previousApi;
   });
 
@@ -102,9 +99,14 @@ describe('settings', () => {
       error: ({ content }) => messages.push(['error', content]),
     },
   });
-  const mountWith = (component) => mount(component, {
-    localVue, mocks: mocks(), stubs: ['Input', 'Button'],
-  });
+  // in the page, or its checkboxes would not react to clicks
+  const mountWith = (component) => {
+    mounted = mount(component, {
+      global: { mocks: mocks(), stubs: ['Input', 'Button'], components: { Checkbox } },
+      attachTo: document.body,
+    });
+    return mounted;
+  };
 
   describe('database location', () => {
     const shown = () => store.state.settings.dbLocation;
@@ -140,7 +142,7 @@ describe('settings', () => {
   ].forEach(([name, component, index, message]) => {
     describe(`${name} checkbox`, () => {
       let wrapper;
-      const input = () => wrapper.findAll('input[type="checkbox"]').at(index).element;
+      const input = () => wrapper.findAll('input[type="checkbox"]')[index].element;
 
       beforeEach(async () => {
         await store.dispatch('fetchSettings');

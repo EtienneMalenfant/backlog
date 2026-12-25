@@ -1,8 +1,8 @@
-import { expect } from 'chai';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { handlers } from './electronStub';
+import { dialog, handlers } from './electronStub';
 import {
   BOARD_MISSING, checkForOutsideChanges, initDatabase, registerIpcHandlers,
 } from '@/io/ipcHandlers';
@@ -222,6 +222,283 @@ describe('ipcHandlers', () => {
     expect(parseFile().appSettings.keyBindings).to.eql(defaults);
   });
 
+  // the server that receives these changes is not in this repository: their format must not change
+  describe('changes recorded for the sync', () => {
+    const LONG = 'A text of more than sixty characters is compared word by word, not replaced as a whole.';
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-02T03:04:05Z') });
+      edit((state) => {
+        Object.assign(state.appSettings, { token: 't', username: 'u' });
+        state.boards[0].items[0].text = LONG;
+      });
+      checkForOutsideChanges(sender);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('of a new item', () => {
+      const { id } = call('db:boards:addItemToEnd', 'a', 'new');
+      expect(JSON.parse(readFile().replaceAll(id, 'new-id')).syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "3": [
+                  {
+                    "created": "2026-01-02T03:04:05.000Z",
+                    "id": "new-id",
+                    "isDone": false,
+                    "offline": true,
+                    "text": "new",
+                    "updated": "2026-01-02T03:04:05.000Z",
+                  },
+                ],
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of an item added first', () => {
+      const { id } = call('db:boards:addItemToBegin', 'a', 'new');
+      expect(JSON.parse(readFile().replaceAll(id, 'new-id')).syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "0": [
+                  {
+                    "created": "2026-01-02T03:04:05.000Z",
+                    "id": "new-id",
+                    "isDone": false,
+                    "offline": true,
+                    "text": "new",
+                    "updated": "2026-01-02T03:04:05.000Z",
+                  },
+                ],
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of a moved item', () => {
+      call('db:boards:changeItemsOrder', 'a', { oldIndex: 2, newIndex: 0 });
+      expect(parseFile().syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "_2": [
+                  "",
+                  0,
+                  3,
+                ],
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of a removed item', () => {
+      call('db:items:removeItem', 'a', '2');
+      expect(parseFile().syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "_1": [
+                  {
+                    "id": "2",
+                    "isDone": false,
+                    "text": "item 2",
+                  },
+                  0,
+                  0,
+                ],
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of a short text', () => {
+      call('db:items:changeItemValue', 'a', '2', 'other');
+      expect(parseFile().syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "1": {
+                  "text": [
+                    "item 2",
+                    "other",
+                  ],
+                  "updated": [
+                    "2026-01-02T03:04:05.000Z",
+                  ],
+                },
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of a long text', () => {
+      call('db:items:changeItemValue', 'a', '1', LONG.replace('sixty', '60').replace('whole', 'unit'));
+      expect(parseFile().syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "0": {
+                  "text": [
+                    "@@ -17,13 +17,10 @@
+         han 
+        -sixty
+        +60
+          cha
+        @@ -75,10 +75,9 @@
+         s a 
+        -whole
+        +unit
+         .
+        ",
+                    0,
+                    2,
+                  ],
+                  "updated": [
+                    "2026-01-02T03:04:05.000Z",
+                  ],
+                },
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of the list of boards', () => {
+      call('db:boards:renameBoard', 'a', 'Renamed');
+      expect(parseFile().syncQueue).toMatchInlineSnapshot(`
+        [
+          "all",
+        ]
+      `);
+    });
+  });
+
+  describe('data written by an old version', () => {
+    const OLD_ITEM = {
+      id: 'Xk3_9aB-2', isDone: false, created: '2018-05-06T07:08:09.000Z', updated: '2018-05-06T07:08:09.000Z', offline: true, text: 'old',
+    };
+
+    beforeEach(() => {
+      fs.writeFileSync(file, JSON.stringify({
+        activeBoard: 'r1F-_x0', boards: [{ id: 'r1F-_x0', label: 'Old', items: [OLD_ITEM, item('2')] }, { id: 'b', label: 'B', items: [] }], appSettings: { language: 'en' },
+      }));
+      initDatabase(file);
+    });
+
+    it('opens with what it lacks', () => {
+      expect(parseFile().syncQueue).to.eql([]);
+      expect(call('db:sync:isSync')).to.equal(false);
+      expect(call('db:settings:hasLanguageProperty')).to.equal(true);
+      expect(call('db:settings:hasKeyBindingsProperty')).to.equal(false);
+      expect(call('db:boards:getBoardItems', 'r1F-_x0')).to.eql([OLD_ITEM, item('2')]);
+    });
+
+    it('lets its items be edited, ticked, moved and deleted', () => {
+      call('db:items:changeItemValue', 'r1F-_x0', OLD_ITEM.id, 'edited');
+      call('db:items:switchIsDone', 'r1F-_x0', OLD_ITEM.id, true);
+      expect(board('r1F-_x0').items[0]).to.deep.include({ ...OLD_ITEM, text: 'edited', isDone: true, updated: board('r1F-_x0').items[0].updated });
+      call('db:boards:moveItemToBottom', 'r1F-_x0', OLD_ITEM.id);
+      expect(itemIds('r1F-_x0')).to.eql(['2', OLD_ITEM.id]);
+      call('db:boards:moveItemToTop', 'r1F-_x0', OLD_ITEM.id);
+      expect(itemIds('r1F-_x0')).to.eql([OLD_ITEM.id, '2']);
+      call('db:boards:moveItemToBoard', 'r1F-_x0', 'b', OLD_ITEM.id);
+      expect(itemIds('b')).to.eql([OLD_ITEM.id]);
+      call('db:items:removeItem', 'b', OLD_ITEM.id);
+      expect(itemIds('b')).to.eql([]);
+    });
+  });
+
+  describe('new boards and items', () => {
+    it('get different ids', () => {
+      const first = call('db:boards:addItemToBegin', 'a', 'x');
+      const last = call('db:boards:addItemToEnd', 'a', 'y');
+      const added = call('db:boards:addNewBoard', 'C', { prependNewItems: true });
+      expect(new Set([first.id, last.id, added.id]).size).to.equal(3);
+      expect(itemIds('a')).to.eql([first.id, '1', '2', '3', last.id]);
+      expect(board(added.id)).to.deep.include({ label: 'C', prependNewItem: true, items: [] });
+    });
+
+    it('duplicates a board without sharing its items', () => {
+      const copy = call('db:boards:duplicateBoard', 'a', 'Copy');
+      call('db:items:changeItemValue', copy.id, '1', 'changed');
+      expect(board('a').items[0].text).to.equal('item 1');
+      expect(board(copy.id).items[0].text).to.equal('changed');
+    });
+  });
+
+  it('gives copies, which do not change the data', () => {
+    call('db:boards:getRawBoards')[0].label = 'changed';
+    call('db:boards:getBoardById', 'a').items.pop();
+    call('db:boards:getItems', 'a').pop();
+    call('db:boards:getFirstBoard').label = 'changed';
+    call('db:settings:getAppSettings').language = 'changed';
+    expect(call('db:boards:getState')).to.eql(seed());
+  });
+
+  it('finds nothing in a missing board', () => {
+    expect(call('db:boards:getBoardItems', 'gone')).to.eql([]);
+    expect(call('db:boards:getItems', 'gone')).to.equal(undefined);
+    expect(call('db:boards:getBoardById', 'gone')).to.equal(undefined);
+  });
+
+  it('empties the sync queue', () => {
+    edit((state) => { state.syncQueue = ['all', { boardId: 'a' }]; });
+    call('db:sync:resetQueue');
+    expect(parseFile().syncQueue).to.eql([]);
+  });
+
+  it('saves settings one by one', () => {
+    call('db:settings:addKeyBinding', 'showKeymap', { win: ['ctrl', 'k'], mac: ['meta', 'k'] });
+    call('db:settings:updateKeyBinding', 'showKeymap', ['ctrl', 'j'], false);
+    call('db:settings:updateKeyBinding', 'showKeymap', ['meta', 'j'], true);
+    call('db:settings:updateAppSettings', { darkTheme: true });
+    call('db:sync:updateLastSync', 5);
+    expect(parseFile().appSettings).to.eql({
+      ...seed().appSettings, keyBindings: { showKeymap: { win: ['ctrl', 'j'], mac: ['meta', 'j'] } }, darkTheme: true, lastSync: 5,
+    });
+  });
+
   it('imports boards with their items', () => {
     call('db:boards:importDbFromJSON', [{ label: 'C', prependNewItem: false, items: [item('x'), item('y')] }]);
     const imported = parseFile().boards[2];
@@ -257,5 +534,53 @@ describe('ipcHandlers', () => {
       expect(sent).to.eql([]);
       expect(readFile()).to.equal('');
     });
+  });
+});
+
+describe('files chosen by the user', () => {
+  let dir;
+  const file = (name) => path.join(dir, name);
+  const call = (channel, ...args) => handlers[channel]({}, ...args);
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backlog-files-'));
+    registerIpcHandlers('1.0.0', file('backlog.json'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('writes the file chosen in the save dialog', async () => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: file('chosen.json') });
+    expect((await call('dialog:showSave', {})).filePath).to.equal(file('chosen.json'));
+    await call('file:write', file('chosen.json'), 'é');
+    expect(fs.readFileSync(file('chosen.json'), 'utf-8')).to.equal('é');
+  });
+
+  it('reads the file chosen in the open dialog', async () => {
+    fs.writeFileSync(file('chosen.json'), 'content');
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file('chosen.json')] });
+    await call('dialog:showOpen', {});
+    expect(await call('file:read', file('chosen.json'))).to.equal('content');
+  });
+
+  it('refuses any other file', async () => {
+    fs.writeFileSync(file('other.json'), 'private');
+    dialog.showSaveDialog = async () => ({ canceled: true, filePath: '' });
+    await call('dialog:showSave', {});
+    const failed = (promise) => promise.then(() => 'done', () => 'refused');
+    expect(await failed(call('file:read', file('other.json')))).to.equal('refused');
+    expect(await failed(call('file:write', file('other.json'), 'x'))).to.equal('refused');
+    expect(await failed(call('file:write', '', 'x'))).to.equal('refused');
+    expect(fs.readFileSync(file('other.json'), 'utf-8')).to.equal('private');
+  });
+
+  it('does not let a file chosen for reading be written', async () => {
+    fs.writeFileSync(file('chosen.json'), 'content');
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file('chosen.json')] });
+    await call('dialog:showOpen', {});
+    const result = await call('file:write', file('chosen.json'), 'x').then(() => 'done', () => 'refused');
+    expect(result).to.equal('refused');
   });
 });

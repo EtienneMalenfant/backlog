@@ -1,15 +1,15 @@
 <template>
-  <Modal :value="isUpdateModalVisible"
+  <Modal :model-value="isUpdateModalVisible"
          @on-visible-change="switchFlagIfOpened"
   >
     <h3>
        <a href="#" @click="open('http://backlog.cloud/download')">{{$t("modals.download")}}.</a>
     </h3>
-    <div slot="footer">
+    <template #footer>
       <Button @click="cancel">{{$t("common.cancel")}}</Button>
       <Button type="ghost" @click="cancelChecking">{{$t("modals.dont_bother_me")}}</Button>
 
-    </div>
+    </template>
   </Modal>
 </template>
 

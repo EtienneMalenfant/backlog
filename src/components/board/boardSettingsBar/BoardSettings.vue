@@ -7,9 +7,9 @@
 </template>
 
 <script>
-  import ShowDoneButton from './ShowDoneButton'
-  import ShowProgressBtn from './ShowProgressBtn'
-  import FindItem from './FilterItems'
+  import ShowDoneButton from './ShowDoneButton.vue'
+  import ShowProgressBtn from './ShowProgressBtn.vue'
+  import FindItem from './FilterItems.vue'
 
   export default {
     name: 'BoardSettings',

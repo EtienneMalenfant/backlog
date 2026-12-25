@@ -1,5 +1,5 @@
 <template>
-  <Modal :value="isVisible"
+  <Modal :model-value="isVisible"
          :title="$t('modals.settings')"
          @on-ok="closeModal"
          @on-visible-change="visibleChange"
@@ -43,19 +43,19 @@
     </h2>
     <general-settings/>
 
-    <div slot="footer">
+    <template #footer>
       <Button size="large" @click="closeModal">
         {{$t('common.close')}}
       </Button>
-    </div>
+    </template>
   </Modal>
 </template>
 
 <script>
   import boardsRepository from "@/repositories/boardsRepository";
-  import GeneralSettings from "./GeneralSettings";
-  import UpdatesCheckSettings from "./UpdatesCheckSettings";
-  import DatabaseLocation from "./DatabaseLocation";
+  import GeneralSettings from "./GeneralSettings.vue";
+  import UpdatesCheckSettings from "./UpdatesCheckSettings.vue";
+  import DatabaseLocation from "./DatabaseLocation.vue";
 
   export default {
     name: "settings-modal",

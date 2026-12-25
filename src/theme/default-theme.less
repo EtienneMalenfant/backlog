@@ -1,6 +1,12 @@
-@import '~iview/src/styles/index.less';
+@import 'view-ui-plus/src/styles/index.less';
+@ionicons-font-path: 'view-ui-plus/src/styles/common/iconfont/fonts';
 
 @primary-color: #626870;
+
+// The sizes of iView 3, which View UI Plus made larger
+@font-size-base: 12px;
+@btn-height-large: 36px;
+@input-height-large: 36px;
 
 // CSS Custom Properties for Dark Mode Support
 :root {
@@ -118,7 +124,7 @@
   --opacity-drag: 0.95;
   --shadow-drag: 0 4px 12px rgba(0, 0, 0, 0.4);
 
-  // iView Component Overrides for Dark Mode
+  // View UI Plus Component Overrides for Dark Mode
   // Main background (if not set, opacity transition and rezising show default white background)
   background-color: var(--bg-main);
   .main-page {
@@ -324,4 +330,43 @@
 
 .dark-theme::-webkit-scrollbar-thumb:hover {
   background-color: #707070;
+}
+
+// More sizes of iView 3, which have no variable of their own
+.ivu-checkbox-inner {
+  width: 14px;
+  height: 14px;
+}
+
+.ivu-checkbox-checked .ivu-checkbox-inner:after {
+  top: 1px;
+  left: 4px;
+}
+
+textarea.ivu-input,
+.ivu-modal-header p,
+.ivu-modal-header-inner,
+.ivu-modal-confirm-body,
+.ivu-message {
+  font-size: 14px;
+}
+
+.ivu-modal-confirm-head-title,
+.ivu-message .ivu-icon {
+  font-size: 16px;
+}
+
+.ivu-modal-header p,
+.ivu-modal-header-inner,
+.ivu-modal-confirm-head-title {
+  font-weight: 700;
+}
+
+.ivu-modal-confirm {
+  padding: 0 4px;
+
+  .ivu-modal-confirm-footer .ivu-btn {
+    height: 36px;
+    font-size: 14px;
+  }
 }

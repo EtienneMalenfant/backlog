@@ -95,3 +95,42 @@ test('Enter in an item editor does not add leftover new-item text', async () => 
     await expect(newItemInput(app.page)).toHaveValue('leftover');
   });
 });
+
+test('the item editor grows and shrinks with its text', async () => {
+  await withApp({ boards: boards() }, async (app) => {
+    const draft = app.page.locator('.draftText');
+    const height = async () => (await draft.boundingBox()).height;
+    await itemRow(app.page, '2').locator('.item-text').dblclick();
+    await expect(draft).toBeFocused();
+    const oneLine = await height();
+    await app.page.keyboard.press('Shift+Enter');
+    await app.page.keyboard.press('Shift+Enter');
+    await app.page.keyboard.type('end');
+    await expect.poll(height).toBeGreaterThan(oneLine + 20);
+    await draft.fill('short');
+    await expect.poll(height).toBeCloseTo(oneLine, 0);
+    await draft.fill('two\nlines');
+    await app.page.keyboard.press('Enter');
+    await expect.poll(() => app.itemTexts('a')).toEqual(['one', 'two\nlines', 'three']);
+  });
+});
+
+test('reorders around a hidden done item, which keeps its place', async () => {
+  const items = [makeItem('1', 'one'), makeItem('2', 'two', true), makeItem('3', 'three'), makeItem('4', 'four')];
+  await withApp({ boards: [{ ...makeBoard('a', 'Alpha', items), showDone: false }] }, async (app) => {
+    await expect(app.page.locator('.item-text')).toHaveText(['one', 'three', 'four']);
+    await dragAbove(app.page, '4', '3');
+    await expect.poll(() => app.itemTexts('a')).toEqual(['one', 'two', 'four', 'three']);
+    await expect(app.page.locator('.item-text')).toHaveText(['one', 'four', 'three']);
+  });
+});
+
+test('reorders the items shown by a filter', async () => {
+  const items = [makeItem('1', 'other'), makeItem('2', 'x two'), makeItem('3', 'another'), makeItem('4', 'x four')];
+  await withApp({ boards: [makeBoard('a', 'Alpha', items)] }, async (app) => {
+    await app.page.locator('.findItem').fill('x');
+    await expect(app.page.locator('.item-text')).toHaveText(['x two', 'x four']);
+    await dragAbove(app.page, '4', '2');
+    await expect.poll(() => app.itemTexts('a')).toEqual(['other', 'x four', 'x two', 'another']);
+  });
+});

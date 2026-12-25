@@ -2,41 +2,38 @@
   <div class="menu-container">
     <simplebar class="board-menu">
       <boards-title-row></boards-title-row>
-      <draggable :list="boards"
-                 handle=".board-row-container"
-                 @change="boardsRearranged"
-                 @start="draggingStarted"
-                 @end="draggingEnded"
+      <SortableList handle=".board-row-container"
+                    transition="board-list-transition"
+                    @moved="boardMoved"
+                    @start="draggingStarted"
+                    @end="draggingEnded"
       >
-        <transition-group name="board-list-transition">
-          <menu-row v-for="(board, $index) in boards"
-                    :data-index="$index"
-                    :isDragging="isDragging"
-                    :boardId="board.id"
-                    :label="board.label"
-                    :progress="board.progress"
-                    :showProgress="board.showProgress"
-                    :key="board.id">
-          </menu-row>
-        </transition-group>
-      </draggable>
+        <menu-row v-for="board in boards"
+                  :isDragging="isDragging"
+                  :boardId="board.id"
+                  :label="board.label"
+                  :progress="board.progress"
+                  :showProgress="board.showProgress"
+                  :key="board.id">
+        </menu-row>
+      </SortableList>
     </simplebar>
     <boards-actions-row></boards-actions-row>
   </div>
 </template>
 
 <script>
-  import draggable from 'vuedraggable';
   import simplebar from 'simplebar-vue';
-  import 'simplebar/dist/simplebar.min.css';
+  import 'simplebar-vue/dist/simplebar.min.css';
 
-  import MenuRow from './MenuRow';
-  import BoardsTitleRow from './MenuTitleRow';
-  import BoardsActionsRow from './MenuActionsRow';
+  import SortableList from './../SortableList.vue';
+  import MenuRow from './MenuRow.vue';
+  import BoardsTitleRow from './MenuTitleRow.vue';
+  import BoardsActionsRow from './MenuActionsRow.vue';
 
   export default {
     name: 'Menu',
-    components: {BoardsActionsRow, BoardsTitleRow, MenuRow, draggable, simplebar},
+    components: {BoardsActionsRow, BoardsTitleRow, MenuRow, SortableList, simplebar},
     data () {
       return {
         isDragging: false
@@ -45,7 +42,7 @@
     created () {
       let draggedItemId;
       let sourceBoardId;
-      document.addEventListener('dragstart', () => {
+      document.addEventListener('dragstart', (event) => {
         draggedItemId = event.target.dataset.id;
         sourceBoardId = event.target.dataset.boardid;
       });
@@ -92,7 +89,7 @@
         }
       }, false);
     },
-    beforeDestroy () {
+    beforeUnmount () {
       this.setDragging(false);
     },
     computed: {
@@ -106,13 +103,12 @@
       setDragging (value) {
         this.$store.commit('SET_BUSY', {source: 'dragBoards', value});
       },
-      async boardsRearranged ({moved}) {
+      async boardMoved (moved) {
         try {
           await this.$store.dispatch('changeBoardsOrder', moved);
         } catch (error) {
           // MainPage shows the message
         }
-        // vuedraggable already reordered the list, even if the move failed or was cancelled
         this.$store.dispatch('fetchBoards');
       },
       draggingStarted () {

@@ -214,8 +214,10 @@ async function start(run, options) {
   fs.symlinkSync(run.file, path.join(userData, 'backlog.json'));
 
   const env = { ...process.env, XDG_CONFIG_HOME: path.join(run.folder, 'config'), BACKLOG_E2E_LOG: run.logFile };
-  ['WAYLAND_DISPLAY', 'WEBPACK_DEV_SERVER_URL', 'ELECTRON_RUN_AS_NODE', 'NODE_ENV'].forEach((name) => delete env[name]);
+  ['WAYLAND_DISPLAY', 'ELECTRON_RENDERER_URL', 'ELECTRON_RUN_AS_NODE', 'NODE_ENV'].forEach((name) => delete env[name]);
   env.DISPLAY = await startScreen(run, env);
+  // or the app would leave the virtual screen for the real Wayland one
+  env.XDG_SESSION_TYPE = 'x11';
 
   // No executablePath: Playwright would skip its own startup hook.
   run.electronApp = await _electron.launch({
@@ -250,7 +252,9 @@ function throwIfErrors(run) {
 // Lets the script's last action show its errors, then checks that the app closes well.
 async function finish(run) {
   const pause = () => new Promise((resolve) => setTimeout(resolve, 200));
-  await limit(Promise.all([run.page.evaluate(pause), run.electronApp.evaluate(pause)]), 5000, 'The app stopped responding.')
+  // the script may have replaced the first window
+  const page = run.electronApp.windows().pop() || run.page;
+  await limit(Promise.all([page.evaluate(pause), run.electronApp.evaluate(pause)]), 5000, 'The app stopped responding.')
     .catch(async (error) => {
       collectMainErrors(run);
       if (run.errors.length) return;
@@ -297,6 +301,10 @@ function makeApp({ page, electronApp, folder, file, errors }) {
       await page.screenshot({ path: target });
       return target;
     },
+    // The path chosen from now on in the save and open dialogs, which are otherwise cancelled.
+    answerDialogs: ({ save, open }) => electronApp.evaluate((electron, answers) => {
+      global.e2eDialogAnswers = answers;
+    }, { save, open }),
     openedLinks: () => electronApp.evaluate(() => global.e2eOpenedLinks)
   };
 }

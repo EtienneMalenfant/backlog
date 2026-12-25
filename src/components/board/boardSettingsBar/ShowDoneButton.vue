@@ -1,7 +1,7 @@
 <template>
   <div class="showDoneButton">
     <Checkbox :key="failedSaves"
-              :value="showDone"
+              :model-value="showDone"
               :disabled="isDisabled"
               size="small"
               @on-change="switchShowDone">

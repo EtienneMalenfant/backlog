@@ -1,16 +1,16 @@
 <template>
   <Modal id="duplicate-board-modal"
-         :value="isVisible"
+         :model-value="isVisible"
          :title="$t('modals.duplicate_board')"
          @on-visible-change="visibleChange"
   >
     <Input v-model="newBoardName"
            element-id="newBoardNameInput"
            :placeholder="$t('modals.new_board_name')"
-           @on-keyup.enter="submitBoardDuplication"
-           v-focus
+           @on-enter="submitBoardDuplication"
+           ref="nameInput"
     />
-    <div slot="footer">
+    <template #footer>
       <Button type="text" size="large" @click="closeModal">{{$t('common.cancel')}}</Button>
       <Button id="saveNewBoardBtn"
               type="primary"
@@ -18,7 +18,7 @@
               @click="submitBoardDuplication">
         {{$t('modals.duplicate')}}
       </Button>
-    </div>
+    </template>
   </Modal>
 </template>
 
@@ -41,7 +41,9 @@
     methods: {
 
       visibleChange(isVisible) {
-        if (!isVisible) {
+        if (isVisible) {
+          this.$nextTick(() => this.$refs.nameInput.focus());
+        } else {
           this.closeModal();
         }
       },

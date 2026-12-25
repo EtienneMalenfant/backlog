@@ -1,7 +1,6 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
-const fs = require('fs');
+import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('electronAPI', {
   // ── App ──────────────────────────────────────────────
@@ -29,8 +28,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // ── File I/O (for export / import via user-chosen paths) ──
   fs: {
-    writeFile: (filePath, data) => fs.promises.writeFile(filePath, data, 'utf-8'),
-    readFile: (filePath) => fs.promises.readFile(filePath, 'utf-8'),
+    writeFile: (filePath, data) => ipcRenderer.invoke('file:write', filePath, data),
+    readFile: (filePath) => ipcRenderer.invoke('file:read', filePath),
   },
 
   // ── Database (boards repository) ─────────────────────

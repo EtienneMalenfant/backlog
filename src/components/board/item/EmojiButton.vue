@@ -18,6 +18,7 @@
   export default {
     name: 'EmojiButton',
     mixins: [keyShortcutMixin],
+    emits: ['toggleEmoji'],
     computed: {
       showEmojiShortcutString () {
         return `Emoji - ${this.shortcutString('showEmoji')}`;

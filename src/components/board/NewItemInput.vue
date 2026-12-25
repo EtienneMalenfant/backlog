@@ -19,8 +19,8 @@
                @click="trackCaret"
                @keyup.exact="trackCaret"
                @keydown.enter="submitOnEnter"
-               @keydown.meta.69="showEmoji"
-               @keydown.ctrl.69="showEmoji"
+               @keydown.meta.e="showEmoji"
+               @keydown.ctrl.e="showEmoji"
                icon="plus"
                class="animated ivu-input ivu-input-large"
                :class="{'fadeOutDown': isSubmittingNewItem, 'fadeIn': !isSubmittingNewItem}"
@@ -31,20 +31,20 @@
       </span>
       <span class="input-switch">
         <i-switch :key="failedSaves"
-                  :value="prependNewItem"
+                  :model-value="prependNewItem"
                   @on-change="prependNewItemChange"
                   size="large"
         >
-          <span slot="open">
+          <template #open>
             <Tooltip :content="$t('newItem.add_item_to_top')">
               {{$t('newItem.head')}}
             </Tooltip>
-          </span>
-          <span slot="close">
+          </template>
+          <template #close>
             <Tooltip :content="$t('newItem.add_item_to_tail')">
              {{ $t('newItem.tail')}}
             </Tooltip>
-          </span>
+          </template>
         </i-switch>
       </span>
     </div>
@@ -52,19 +52,17 @@
 </template>
 
 <script>
-  import {Switch} from 'iview';
   import keyShortcutMixin from './../../keyShortcutStringMixin';
-  import EmojiPicker from './EmojiPicker';
-  import EmojiButton from './item/EmojiButton';
+  import EmojiPicker from './EmojiPicker.vue';
+  import EmojiButton from './item/EmojiButton.vue';
 
   export default {
     name: 'NewItemInput',
     mixins: [keyShortcutMixin],
-    props: [],
+    emits: ['itemAdded', 'prependNewItemSwitched'],
     components: {
       EmojiButton,
-      EmojiPicker,
-      'i-switch': Switch
+      EmojiPicker
     },
     data () {
       return {
@@ -73,12 +71,17 @@
         caretPosition: 0
       };
     },
-    created () {
-      this.focusOnInput();
+    // not in created: the input does not exist yet one tick later when boards are switched
+    mounted () {
+      // a double click on a board opens the rename window before the board
+      if (!Object.values(this.$store.state.modals).some(({isVisible}) => isVisible)) {
+        this.focusOnInput();
+      }
       this.$bus.$on('focusOnAddItem', this.focusOnInput);
     },
-    beforeDestroy () {
+    beforeUnmount () {
       this.setBusy(false);
+      this.$bus.$off('focusOnAddItem', this.focusOnInput);
     },
     watch: {
       newItem (text) {
@@ -118,8 +121,9 @@
       setBusy (value) {
         this.$store.commit('SET_BUSY', {source: 'newItem', value});
       },
-      trackCaret () {
-        this.caretPosition = this.$refs.mainInput.selectionStart;
+      // a board that fades out still receives keys, but its $refs are already empty
+      trackCaret ({target}) {
+        this.caretPosition = target.selectionStart;
       },
       addEmoji ({emoji}) {
         const emojiLength = emoji.length;
@@ -215,7 +219,7 @@
     z-index: 100;
   }
 
-  .emoji-btn >>> i {
+  .emoji-btn :deep(i) {
     margin-top: 1px;
   }
 

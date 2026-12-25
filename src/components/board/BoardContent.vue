@@ -30,39 +30,36 @@
 
     <div class="items-container" v-if="!isBoardItemsEmpty"
          :style="isAllItemsDone? {height:'calc(100vh - 400px)'} : null">
-      <draggable :value="boardItems"
-                 handle=".drag"
-                 :force-fallback="true"
-                 @change="boardItemsRearanged"
-                 @start="setDragging(true)"
-                 @end="setDragging(false)"
+      <SortableList handle=".drag"
+                    :force-fallback="true"
+                    transition="list-complete"
+                    @moved="itemMoved"
+                    @start="setDragging(true)"
+                    @end="setDragging(false)"
       >
-        <transition-group name="list-complete">
-          <board-item v-for="item in filteredBoardItems"
-                      :key="item.id"
-                      :itemId="item.id"
-                      :isDone="item.isDone"
-                      :text="item.text"
-                      :created="item.created"
-                      :ref="item.id"
-                      :id="item.id"
-                      :boardId="boardId"
-                      v-if="shouldBeDisplayed(item)"
-          >
-          </board-item>
-        </transition-group>
-      </draggable>
+        <board-item v-for="item in displayedItems"
+                    :key="item.id"
+                    :itemId="item.id"
+                    :isDone="item.isDone"
+                    :text="item.text"
+                    :created="item.created"
+                    :id="item.id"
+                    :boardId="boardId"
+        >
+        </board-item>
+      </SortableList>
     </div>
   </div>
 </template>
 
 <script>
   import BoardItem from './item/BoardItem.vue';
-  import StatusBar from './StatusBar';
-  import NewItemInput from './NewItemInput';
+  import StatusBar from './StatusBar.vue';
+  import NewItemInput from './NewItemInput.vue';
   import VueScrollTo from 'vue-scrollto';
-  import draggable from 'vuedraggable';
-  import BoardSettings from './boardSettingsBar/BoardSettings';
+  import SortableList from './../SortableList.vue';
+  import {toFullIndexes} from './../../movedIndexes';
+  import BoardSettings from './boardSettingsBar/BoardSettings.vue';
 
   export default {
     name: 'BoardContent',
@@ -71,21 +68,20 @@
       BoardItem,
       StatusBar,
       NewItemInput,
-      draggable
+      SortableList
     },
     created () {
       this.$store.dispatch('fetchBoardItems', this.boardId);
     },
-    beforeDestroy () {
+    beforeUnmount () {
       this.setDragging(false);
     },
-    beforeRouteUpdate (to, from, next) {
+    beforeRouteUpdate (to) {
       this.$store.dispatch('fetchBoardItems', to.params.boardId);
       // this.$store.dispatch('syncGetBoard',to.params.boardId);
       if (to.params.itemId) {
         this.scheduleScroll(to.params.itemId);
       }
-      next();
     },
     computed: {
       board () {
@@ -110,6 +106,9 @@
         return this.boardItems.filter((item) => {
           return this.isBeingEdited(item) || item.text.toLowerCase().includes(this.filterString);
         });
+      },
+      displayedItems () {
+        return this.filteredBoardItems.filter(this.shouldBeDisplayed);
       },
       isFiltered () {
         return this.$store.state.boards.findItem.itemText.length > 0;
@@ -156,7 +155,11 @@
       setDragging (value) {
         this.$store.commit('SET_BUSY', {source: 'dragItems', value});
       },
-      async boardItemsRearanged ({moved}) {
+      async itemMoved (indexes) {
+        const moved = toFullIndexes(indexes, this.displayedItems, this.boardItems);
+        if (!moved) {
+          return;
+        }
         try {
           await this.$store.dispatch('itemsOrderChanged', {boardId: this.boardId, moved});
         } catch (error) {
@@ -233,9 +236,7 @@
     transition: all .3s;
   }
 
-  .list-complete-enter, .list-complete-leave-to
-    /* .list-complete-leave-active below version 2.1.8 */
-  {
+  .list-complete-enter-from, .list-complete-leave-to {
     opacity: 0;
     transform: translateX(-100%);
   }

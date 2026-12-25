@@ -11,7 +11,7 @@
                    ref="emojiPicker"
                    v-if="emojiPicker"/>
     </Transition>
-    <textarea-autosize
+    <AutosizeTextarea
       v-if="isEditing"
       v-model="draftText"
       ref="inputEdit"
@@ -21,15 +21,15 @@
       rows="1"
       autofocus="autofocus"
       class="ivu-input draftText animated"
-      @keyup.esc.native="turnOffEditing"
-      @keydown.enter.exact.native.prevent="saveAndClose"
-      @keydown.meta.69.native="showEmoji"
-      @keydown.ctrl.69.native="showEmoji"
-      @click.native="trackCaret"
-      @keyup.exact.native="trackCaret"
+      @keyup.esc="turnOffEditing"
+      @keydown.enter.exact.prevent="saveAndClose"
+      @keydown.meta.e="showEmoji"
+      @keydown.ctrl.e="showEmoji"
+      @click="trackCaret"
+      @keyup.exact="trackCaret"
       :class="{'slideInDown' : isEditing}"
     >
-    </textarea-autosize>
+    </AutosizeTextarea>
 
     <Button type="primary"
             v-if="isEditing"
@@ -58,7 +58,7 @@
     <div class="item-div"
          v-else>
       <Checkbox :key="failedSaves"
-                :value="isDone"
+                :model-value="isDone"
                 @on-change="changeIsDone">
       </Checkbox>
       <span class="item-text"
@@ -91,21 +91,17 @@
 </template>
 
 <script>
-  import ActionButtons from './ActionButtons';
-  import MarkdownIt from 'markdown-it';
-  import BoardItemCalendar from './BoardItemCalendar';
+  import ActionButtons from './ActionButtons.vue';
+  import {itemHtml} from './../../../itemHtml';
+  import BoardItemCalendar from './BoardItemCalendar.vue';
   import keyShortcutMixin from './../../../keyShortcutStringMixin';
-  import EmojiPicker from './../EmojiPicker';
-  import EmojiButton from './EmojiButton';
-
-
-  const md = new MarkdownIt({
-    breaks: true
-  });
+  import EmojiPicker from './../EmojiPicker.vue';
+  import EmojiButton from './EmojiButton.vue';
+  import AutosizeTextarea from './../../AutosizeTextarea.vue';
 
   export default {
     name: 'board-item',
-    components: {BoardItemCalendar, ActionButtons, EmojiButton, EmojiPicker},
+    components: {AutosizeTextarea, BoardItemCalendar, ActionButtons, EmojiButton, EmojiPicker},
     mixins: [keyShortcutMixin],
     props: ['boardId', 'itemId', 'isDone', 'text', 'created'],
     data () {
@@ -120,8 +116,9 @@
     created () {
       this.$bus.$on('finishItemEditing', this.turnOffEditing);
     },
-    beforeDestroy () {
+    beforeUnmount () {
       this.setBusy(false);
+      this.$bus.$off('finishItemEditing', this.turnOffEditing);
     },
     watch: {
       isEditing (isEditing) {
@@ -132,8 +129,9 @@
       setBusy (value) {
         this.$store.commit('SET_BUSY', {source: `item:${this.itemId}`, value});
       },
-      trackCaret () {
-        this.caretPosition = this.$refs.inputEdit.$el.selectionStart;
+      // a board that fades out still receives keys, but its $refs are already empty
+      trackCaret ({target}) {
+        this.caretPosition = target.selectionStart;
       },
       showEmoji () {
         this.emojiPicker = true;
@@ -277,17 +275,13 @@
         return this.$store.state.settings.itemCreationDate;
       },
       textWithLink () {
-        return md.render(this.text).autoLink({
-          callback: function (url) {
-            return `<span class='link' title="${url}">${url.split('/')[2]}</span>`;
-          }
-        });
+        return itemHtml(this.text);
       }
     }
   };
 </script>
 
-<style scoped lang="scss">
+<style scoped lang="less">
 
   .emoji-btn {
     position: absolute;
@@ -296,7 +290,7 @@
     z-index: 100;
   }
 
-  .emoji-btn ::v-deep i {
+  .emoji-btn :deep(i) {
     margin-top: 1px;
   }
 
@@ -435,7 +429,7 @@
     color: var(--text-link-hover) !important;
   }
 
-  .item ::v-deep .link {
+  .item :deep(.link) {
     color: var(--text-link-alt);
     font-style: italic;
     cursor: pointer;
@@ -446,7 +440,7 @@
     transition: all .3s;
   }
 
-  .item ::v-deep .link:hover {
+  .item :deep(.link:hover) {
     color: var(--text-link-hover);
   }
 

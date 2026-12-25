@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { handlers } from './electronStub';
+import { dialog, handlers } from './electronStub';
 import {
   BOARD_MISSING, checkForOutsideChanges, initDatabase, registerIpcHandlers,
 } from '@/io/ipcHandlers';
@@ -257,5 +257,53 @@ describe('ipcHandlers', () => {
       expect(sent).to.eql([]);
       expect(readFile()).to.equal('');
     });
+  });
+});
+
+describe('files chosen by the user', () => {
+  let dir;
+  const file = (name) => path.join(dir, name);
+  const call = (channel, ...args) => handlers[channel]({}, ...args);
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backlog-files-'));
+    registerIpcHandlers('1.0.0', file('backlog.json'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('writes the file chosen in the save dialog', async () => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: file('chosen.json') });
+    expect((await call('dialog:showSave', {})).filePath).to.equal(file('chosen.json'));
+    await call('file:write', file('chosen.json'), 'é');
+    expect(fs.readFileSync(file('chosen.json'), 'utf-8')).to.equal('é');
+  });
+
+  it('reads the file chosen in the open dialog', async () => {
+    fs.writeFileSync(file('chosen.json'), 'content');
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file('chosen.json')] });
+    await call('dialog:showOpen', {});
+    expect(await call('file:read', file('chosen.json'))).to.equal('content');
+  });
+
+  it('refuses any other file', async () => {
+    fs.writeFileSync(file('other.json'), 'private');
+    dialog.showSaveDialog = async () => ({ canceled: true, filePath: '' });
+    await call('dialog:showSave', {});
+    const failed = (promise) => promise.then(() => 'done', () => 'refused');
+    expect(await failed(call('file:read', file('other.json')))).to.equal('refused');
+    expect(await failed(call('file:write', file('other.json'), 'x'))).to.equal('refused');
+    expect(await failed(call('file:write', '', 'x'))).to.equal('refused');
+    expect(fs.readFileSync(file('other.json'), 'utf-8')).to.equal('private');
+  });
+
+  it('does not let a file chosen for reading be written', async () => {
+    fs.writeFileSync(file('chosen.json'), 'content');
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file('chosen.json')] });
+    await call('dialog:showOpen', {});
+    const result = await call('file:write', file('chosen.json'), 'x').then(() => 'done', () => 'refused');
+    expect(result).to.equal('refused');
   });
 });

@@ -64,24 +64,32 @@ const SCENES = {
   }
 };
 
-async function takeAll(folder, darkTheme) {
-  for (const [name, show] of Object.entries(SCENES)) {
-    await withApp({ boards: boards(), settings: { darkTheme } }, async (app) => {
-      await app.page.setViewportSize({ width: 1000, height: 800 });
-      await show(app.page);
-      // delays before tooltips and menus, which are not animations yet
-      await app.page.waitForTimeout(400);
-      const taken = await app.screenshot(`screens-${darkTheme ? 'dark' : 'light'}-${name}`);
-      fs.renameSync(taken, path.join(folder, `${name}-${darkTheme ? 'dark' : 'light'}.png`));
-    });
-  }
+async function take(folder, name, darkTheme) {
+  await withApp({ boards: boards(), settings: { darkTheme } }, async (app) => {
+    await app.page.setViewportSize({ width: 1000, height: 800 });
+    await SCENES[name](app.page);
+    // delays before tooltips and menus, which are not animations yet
+    await app.page.waitForTimeout(400);
+    const theme = darkTheme ? 'dark' : 'light';
+    const taken = await app.screenshot(`screens-${theme}-${name}`);
+    fs.renameSync(taken, path.join(folder, `${name}-${theme}.png`));
+  });
+}
+
+async function takeAll(folder) {
+  const left = Object.keys(SCENES).flatMap((name) => [[name, false], [name, true]]);
+  const worker = async () => {
+    while (left.length) await take(folder, ...left.pop());
+  };
+  // never more than three apps at once
+  await Promise.all([worker(), worker(), worker()]);
 }
 
 if (require.main === module) {
   const folder = process.argv[2];
   if (!folder) throw new Error('Usage: node tests/e2e/screens.js <folder>');
   fs.mkdirSync(folder, { recursive: true });
-  Promise.all([takeAll(folder, false), takeAll(folder, true)]).catch((error) => {
+  takeAll(folder).catch((error) => {
     console.error(error.message);
     process.exit(1);
   });

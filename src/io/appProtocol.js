@@ -1,9 +1,8 @@
 // Serves the page's files at app://./ in the built app.
 
 import path from 'path';
-import { protocol } from 'electron';
-
-const FILE_NOT_FOUND = -6;
+import { pathToFileURL } from 'url';
+import { net, protocol } from 'electron';
 
 // Returns null for anything outside the folder.
 export function resolveAppFile(folder, url) {
@@ -18,8 +17,8 @@ export function resolveAppFile(folder, url) {
 }
 
 export function registerAppProtocol(folder) {
-  protocol.registerFileProtocol('app', ({ url }, respond) => {
+  protocol.handle('app', ({ url }) => {
     const file = resolveAppFile(folder, url);
-    respond(file ? { path: file } : { error: FILE_NOT_FOUND });
+    return file ? net.fetch(pathToFileURL(file).href) : new Response(null, { status: 404 });
   });
 }

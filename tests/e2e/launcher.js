@@ -216,6 +216,8 @@ async function start(run, options) {
   const env = { ...process.env, XDG_CONFIG_HOME: path.join(run.folder, 'config'), BACKLOG_E2E_LOG: run.logFile };
   ['WAYLAND_DISPLAY', 'ELECTRON_RENDERER_URL', 'ELECTRON_RUN_AS_NODE', 'NODE_ENV'].forEach((name) => delete env[name]);
   env.DISPLAY = await startScreen(run, env);
+  // or the app would leave the virtual screen for the real Wayland one
+  env.XDG_SESSION_TYPE = 'x11';
 
   // No executablePath: Playwright would skip its own startup hook.
   run.electronApp = await _electron.launch({

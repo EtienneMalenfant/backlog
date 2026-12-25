@@ -1,6 +1,7 @@
 'use strict';
 
-import { ipcMain, shell } from 'electron';
+import fs from 'fs';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import lodashId from 'lodash-id';
 import shortid from 'shortid';
 import { DiffPatcher } from 'jsondiffpatch';
@@ -502,9 +503,8 @@ export function registerIpcHandlers(appVersion, userDataPath) {
   // App-level
   ipcMain.on('app:getUserDataPath', (event) => { event.returnValue = userDataPath; });
   ipcMain.on('app:getVersion', (event) => { event.returnValue = appVersion; });
-  ipcMain.on('app:quit', () => { require('electron').app.quit(); });
+  ipcMain.on('app:quit', () => { app.quit(); });
   ipcMain.on('window:minimize', (event) => {
-    const { BrowserWindow } = require('electron');
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win) win.minimize();
   });
@@ -516,14 +516,29 @@ export function registerIpcHandlers(appVersion, userDataPath) {
     }
   });
 
-  // Dialogs
+  // Dialogs, and access to the files chosen in them only
+  const writable = new Set();
+  const readable = new Set();
+  const requireChosen = (files, filePath) => {
+    if (!files.has(filePath)) throw new Error('This file was not chosen in a dialog.');
+  };
   ipcMain.handle('dialog:showSave', async (_event, options) => {
-    const { dialog } = require('electron');
-    return await dialog.showSaveDialog(options);
+    const result = await dialog.showSaveDialog(options);
+    if (!result.canceled && result.filePath) writable.add(result.filePath);
+    return result;
   });
   ipcMain.handle('dialog:showOpen', async (_event, options) => {
-    const { dialog } = require('electron');
-    return await dialog.showOpenDialog(options);
+    const result = await dialog.showOpenDialog(options);
+    if (!result.canceled) result.filePaths.forEach((filePath) => readable.add(filePath));
+    return result;
+  });
+  ipcMain.handle('file:write', async (_event, filePath, data) => {
+    requireChosen(writable, filePath);
+    await fs.promises.writeFile(filePath, data, 'utf-8');
+  });
+  ipcMain.handle('file:read', async (_event, filePath) => {
+    requireChosen(readable, filePath);
+    return fs.promises.readFile(filePath, 'utf-8');
   });
 
   // ── Boards ──

@@ -88,8 +88,6 @@ function ensureBuild() {
 }
 
 if (require.main === module) {
-  // Downloads Electron if it was never started, before several tests start it at once.
-  require('electron');
   process.exitCode = buildIfChanged() ? 0 : 1;
 }
 

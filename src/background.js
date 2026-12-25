@@ -52,7 +52,6 @@ function createWindow(userDataPath) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL);
     if (!process.env.IS_TEST) win.webContents.openDevTools();
   } else {
-    registerAppProtocol(path.join(__dirname, '../renderer'));
     // Load the index.html when not in development
     win.loadURL('app://./index.html');
   }
@@ -108,6 +107,8 @@ app.on('ready', async() => {
     return;
   }
   registerIpcHandlers(app.getVersion(), userDataPath);
+  // Once only: on macOS, createWindow is called again for each new window.
+  registerAppProtocol(path.join(__dirname, '../renderer'));
 
   createWindow(userDataPath);
 });

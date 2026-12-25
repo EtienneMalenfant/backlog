@@ -252,7 +252,9 @@ function throwIfErrors(run) {
 // Lets the script's last action show its errors, then checks that the app closes well.
 async function finish(run) {
   const pause = () => new Promise((resolve) => setTimeout(resolve, 200));
-  await limit(Promise.all([run.page.evaluate(pause), run.electronApp.evaluate(pause)]), 5000, 'The app stopped responding.')
+  // the script may have replaced the first window
+  const page = run.electronApp.windows().pop() || run.page;
+  await limit(Promise.all([page.evaluate(pause), run.electronApp.evaluate(pause)]), 5000, 'The app stopped responding.')
     .catch(async (error) => {
       collectMainErrors(run);
       if (run.errors.length) return;

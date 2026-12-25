@@ -2,10 +2,10 @@
   <div class="creationDate">
     <Tooltip placement="left" :transfer="true">
       <Icon type="ios-calendar-outline"/>
-      <div slot="content">
-        <p>{{created | simpleDate}}</p>
+      <template #content>
+        <p>{{simpleDate(created)}}</p>
         <p>{{$t("item.created")}} {{daysFrom(created)}} {{$t("item.days_ago")}}.</p>
-      </div>
+      </template>
     </Tooltip>
   </div>
 </template>
@@ -23,9 +23,7 @@
         const today = new Date();
         const then = new Date(firstDate);
         return `${Math.round(Math.abs((then.getTime() - today.getTime()) / (oneDay)))}`;
-      }
-    },
-    filters: {
+      },
       simpleDate(dateString) {
         if (!dateString) {
           return;

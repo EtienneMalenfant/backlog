@@ -114,3 +114,23 @@ test('the item editor grows and shrinks with its text', async () => {
     await expect.poll(() => app.itemTexts('a')).toEqual(['one', 'two\nlines', 'three']);
   });
 });
+
+test('reorders around a hidden done item, which keeps its place', async () => {
+  const items = [makeItem('1', 'one'), makeItem('2', 'two', true), makeItem('3', 'three'), makeItem('4', 'four')];
+  await withApp({ boards: [{ ...makeBoard('a', 'Alpha', items), showDone: false }] }, async (app) => {
+    await expect(app.page.locator('.item-text')).toHaveText(['one', 'three', 'four']);
+    await dragAbove(app.page, '4', '3');
+    await expect.poll(() => app.itemTexts('a')).toEqual(['one', 'two', 'four', 'three']);
+    await expect(app.page.locator('.item-text')).toHaveText(['one', 'four', 'three']);
+  });
+});
+
+test('reorders the items shown by a filter', async () => {
+  const items = [makeItem('1', 'other'), makeItem('2', 'x two'), makeItem('3', 'another'), makeItem('4', 'x four')];
+  await withApp({ boards: [makeBoard('a', 'Alpha', items)] }, async (app) => {
+    await app.page.locator('.findItem').fill('x');
+    await expect(app.page.locator('.item-text')).toHaveText(['x two', 'x four']);
+    await dragAbove(app.page, '4', '2');
+    await expect.poll(() => app.itemTexts('a')).toEqual(['other', 'x four', 'x two', 'another']);
+  });
+});

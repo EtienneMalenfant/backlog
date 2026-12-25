@@ -21,12 +21,12 @@
       rows="1"
       autofocus="autofocus"
       class="ivu-input draftText animated"
-      @keyup.esc.native="turnOffEditing"
-      @keydown.enter.exact.native.prevent="saveAndClose"
-      @keydown.meta.69.native="showEmoji"
-      @keydown.ctrl.69.native="showEmoji"
-      @click.native="trackCaret"
-      @keyup.exact.native="trackCaret"
+      @keyup.esc="turnOffEditing"
+      @keydown.enter.exact.prevent="saveAndClose"
+      @keydown.meta.e="showEmoji"
+      @keydown.ctrl.e="showEmoji"
+      @click="trackCaret"
+      @keyup.exact="trackCaret"
       :class="{'slideInDown' : isEditing}"
     >
     </AutosizeTextarea>
@@ -58,7 +58,7 @@
     <div class="item-div"
          v-else>
       <Checkbox :key="failedSaves"
-                :value="isDone"
+                :model-value="isDone"
                 @on-change="changeIsDone">
       </Checkbox>
       <span class="item-text"
@@ -121,8 +121,9 @@
     created () {
       this.$bus.$on('finishItemEditing', this.turnOffEditing);
     },
-    beforeDestroy () {
+    beforeUnmount () {
       this.setBusy(false);
+      this.$bus.$off('finishItemEditing', this.turnOffEditing);
     },
     watch: {
       isEditing (isEditing) {
@@ -133,8 +134,9 @@
       setBusy (value) {
         this.$store.commit('SET_BUSY', {source: `item:${this.itemId}`, value});
       },
-      trackCaret () {
-        this.caretPosition = this.$refs.inputEdit.$el.selectionStart;
+      // a board that fades out still receives keys, but its $refs are already empty
+      trackCaret ({target}) {
+        this.caretPosition = target.selectionStart;
       },
       showEmoji () {
         this.emojiPicker = true;

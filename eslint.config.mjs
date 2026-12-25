@@ -5,7 +5,7 @@ import globals from 'globals';
 export default [
   { ignores: ['dist/', 'dist_electron/', '.superpowers/'] },
   js.configs.recommended,
-  ...vue.configs['flat/vue2-essential'],
+  ...vue.configs['flat/essential'],
   {
     languageOptions: { globals: globals.browser },
     rules: {

@@ -1,13 +1,15 @@
 <template>
   <div class="main-page">
     <BoardsMenu/>
-    <transition
-        name="fade"
-        mode="out-in"
-        duration="50"
-    >
-      <router-view :key="activeBoardId"/>
-    </transition>
+    <router-view v-slot="{Component}">
+      <transition
+          name="fade"
+          mode="out-in"
+          :duration="50"
+      >
+        <component :is="Component" :key="activeBoardId"/>
+      </transition>
+    </router-view>
     <new-board-modal/>
     <rename-board-modal/>
     <duplicate-board-modal/>

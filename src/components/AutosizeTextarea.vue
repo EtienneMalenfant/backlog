@@ -1,14 +1,15 @@
 <template>
-  <textarea :value="value" @input="$emit('input', $event.target.value)"></textarea>
+  <textarea :value="modelValue" @input="$emit('update:modelValue', $event.target.value)"></textarea>
 </template>
 
 <script>
   // A text box as high as its text.
   export default {
     name: 'AutosizeTextarea',
-    props: ['value'],
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
     watch: {
-      value () {
+      modelValue () {
         this.$nextTick(this.resize);
       }
     },

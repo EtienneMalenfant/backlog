@@ -1,22 +1,22 @@
 <template>
   <Modal id="new-board-modal"
-         :value="isVisible"
+         :model-value="isVisible"
          :title="$t('modals.add_new_board')"
          @on-visible-change="visibleChange"
   >
     <Input v-model="newBoardName"
            element-id="newBoardNameInput"
            :placeholder="$t('modals.new_board_name')"
-           @on-keyup.enter="submitNewBoard"
-           v-focus/>
-    <div slot="footer">
+           @on-enter="submitNewBoard"
+           ref="nameInput"/>
+    <template #footer>
       <Button type="text" size="large" @click="closeModal">{{$t("common.cancel")}}</Button>
       <Button id="saveNewBoardBtn"
               type="primary"
               size="large"
               @click="submitNewBoard">{{$t("modals.add_new_board")}}
       </Button>
-    </div>
+    </template>
   </Modal>
 </template>
 
@@ -41,7 +41,9 @@
         this.$store.dispatch("resetNewBoardName");
       },
       visibleChange(isVisible) {
-        if (!isVisible) {
+        if (isVisible) {
+          this.$nextTick(() => this.$refs.nameInput.focus());
+        } else {
           this.closeModal();
         }
       },

@@ -34,9 +34,13 @@ test('renames a board after a double click', async () => {
   await withApp({ boards: boards() }, async (app) => {
     await row(app.page, 'b').dblclick();
     await expect(nameInput(app.page)).toHaveValue('Beta');
-    await nameInput(app.page).fill('Renamed');
-    // on the field: the board that opens behind the window also takes the focus
-    await nameInput(app.page).press('Enter');
+    // the board opens behind the window, which must keep the focus
+    await expect(app.page.locator('#newItem-b')).toBeVisible();
+    await app.page.waitForTimeout(200);
+    await expect(nameInput(app.page)).toBeFocused();
+    await app.page.keyboard.press('Control+a');
+    await app.page.keyboard.type('Renamed');
+    await app.page.keyboard.press('Enter');
     await expect.poll(() => labels(app)).toEqual(['Alpha', 'Renamed']);
     await expect(row(app.page, 'b')).toContainText('Renamed');
   });
@@ -89,6 +93,7 @@ test('finds an item of another board, then returns with the keyboard', async () 
     await page.keyboard.press('Control+Shift+{');
     await expect(page.locator('.router-link-active')).toHaveText(/Alpha/);
     await expect(page.locator('.item-text')).toHaveText(['one', 'two']);
+    await expect(page.locator('#newItem-a')).toBeFocused();
   });
 });
 

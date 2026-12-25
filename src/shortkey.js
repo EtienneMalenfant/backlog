@@ -58,12 +58,12 @@ function onKeydown(event) {
 document.addEventListener('keydown', onKeydown, true);
 
 export const shortkeyDirective = {
-  bind: (el, {value}) => bind(el, value),
-  update(el, {value, oldValue}) {
+  beforeMount: (el, {value}) => bind(el, value),
+  updated(el, {value, oldValue}) {
     if (JSON.stringify(value) !== JSON.stringify(oldValue)) {
       unbind(el, oldValue);
       bind(el, value);
     }
   },
-  unbind: (el, {value}) => unbind(el, value)
+  unmounted: (el, {value}) => unbind(el, value)
 };

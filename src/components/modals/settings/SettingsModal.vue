@@ -1,5 +1,5 @@
 <template>
-  <Modal :value="isVisible"
+  <Modal :model-value="isVisible"
          :title="$t('modals.settings')"
          @on-ok="closeModal"
          @on-visible-change="visibleChange"
@@ -43,11 +43,11 @@
     </h2>
     <general-settings/>
 
-    <div slot="footer">
+    <template #footer>
       <Button size="large" @click="closeModal">
         {{$t('common.close')}}
       </Button>
-    </div>
+    </template>
   </Modal>
 </template>
 

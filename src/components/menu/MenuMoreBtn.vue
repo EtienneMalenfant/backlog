@@ -2,20 +2,22 @@
     <span class="icon-more">
     <Dropdown @on-click="handleClick" :transfer="true">
     <Icon type="ios-more-outline" size="24"/>
-    <DropdownMenu slot="list" class="dropdown-menu">
-      <DropdownItem name="rename">
-       <Icon type="md-create"/>
-          {{$t("menu.rename")}}
-      </DropdownItem>
-      <DropdownItem name="duplicate">
-        <Icon type="ios-copy-outline"/>
-         {{$t("menu.duplicate")}}
-      </DropdownItem>
-      <DropdownItem class="delete-btn" name="remove">
-        <Icon type="ios-trash-outline"></Icon>
-        {{$t("menu.delete")}}
-      </DropdownItem>
-    </DropdownMenu>
+    <template #list>
+      <DropdownMenu class="dropdown-menu">
+        <DropdownItem name="rename">
+         <Icon type="md-create"/>
+            {{$t("menu.rename")}}
+        </DropdownItem>
+        <DropdownItem name="duplicate">
+          <Icon type="ios-copy-outline"/>
+           {{$t("menu.duplicate")}}
+        </DropdownItem>
+        <DropdownItem class="delete-btn" name="remove">
+          <Icon type="ios-trash-outline"></Icon>
+          {{$t("menu.delete")}}
+        </DropdownItem>
+      </DropdownMenu>
+    </template>
   </Dropdown>
   </span>
 </template>

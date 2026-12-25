@@ -1,6 +1,6 @@
 <template>
   <Modal id="keymap-modal"
-         :value="isVisible"
+         :model-value="isVisible"
          :title="$t('modals.key_bindings')"
          @on-visible-change="visibleChange"
   >
@@ -8,10 +8,10 @@
       <WindowsKeys v-if="isWindows || isLinux"/>
       <MacKeys v-if="isMac"/>
     </div>
-    <div slot="footer">
+    <template #footer>
       <Button type="text" @click="resetToDefaults">{{$t('modals.reset_to_defaults')}}</Button>
       <Button size="large" @click="closeModal">{{$t("common.close")}}</Button>
-    </div>
+    </template>
   </Modal>
 </template>
 

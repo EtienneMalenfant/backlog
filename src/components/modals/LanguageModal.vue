@@ -1,6 +1,6 @@
 <template>
   <Modal id="langSettings"
-         :value="isVisible"
+         :model-value="isVisible"
          :title="$t('modals.language')"
          @on-visible-change="visibleChange"
   >
@@ -12,13 +12,13 @@
       <img :src="getImage(lang.code)" class="flag-icon"/>
       {{lang.label}}
     </div>
-    <div slot="footer">
+    <template #footer>
       <Button
           type="primary"
           size="large"
           @click="closeModal">{{$t("common.ok")}}
       </Button>
-    </div>
+    </template>
   </Modal>
 </template>
 

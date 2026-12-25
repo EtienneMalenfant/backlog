@@ -23,6 +23,7 @@ test('creates a board and switches between boards', async () => {
 
     await page.locator('.board-row[data-id="a"]').click();
     await expect(items).toHaveText(['one', 'two', 'three']);
+    await expect(page.locator('#newItem-a')).toBeFocused();
     await expect.poll(() => read().activeBoard).toBe('a');
 
     await page.locator('.board-row[data-id="b"]').click();

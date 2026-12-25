@@ -8,12 +8,12 @@
         placeholder="Find emoji"
         ref="searchEmojiInput"
         class="searchInput"
-        @keydown.right.native="incIndex"
-        @keydown.left.native="decrIndex"
-        @keydown.up.native="decrIndexRow"
-        @keydown.down.native="incIndexRow"
-        @keyup.enter.native="addActiveEmoji"
-        @keyup.esc.native="closeEmoji"
+        @keydown.right="incIndex"
+        @keydown.left="decrIndex"
+        @keydown.up="decrIndexRow"
+        @keydown.down="incIndexRow"
+        @keyup.enter="addActiveEmoji"
+        @keyup.esc="closeEmoji"
         style="margin-bottom:4px;"
         clearable
         size="small"/>
@@ -49,6 +49,7 @@
   export default {
     name: 'EmojiSuggest',
     components: {simplebar},
+    emits: ['addEmoji', 'closeEmoji'],
     data () {
       return {
         searchEmoji: '',

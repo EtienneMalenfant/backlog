@@ -1,6 +1,6 @@
 <template>
   <Modal id="cloud-modal"
-         :value="isVisible"
+         :model-value="isVisible"
          :title="$t('cloud.cloud_integration')"
          okText="Ok"
          @on-visible-change="visibleChange"
@@ -24,7 +24,7 @@
            type="password"
            :disabled="hasToken"
            :placeholder="$t('cloud.password')"
-           @on-keyup.enter="connect"
+           @on-enter="connect"
            style="margin-bottom:8px;"
     />
     <Button type="primary"
@@ -74,12 +74,12 @@
         {{connectionError || syncError}}
       </div>
     </div>
-    <div slot="footer">
+    <template #footer>
       <Button size="large"
               @click="closeModal">
         {{$t("common.close")}}
       </Button>
-    </div>
+    </template>
   </Modal>
 </template>
 

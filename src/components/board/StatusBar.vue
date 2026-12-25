@@ -5,11 +5,11 @@
               :success-percent="progressCount"
               style="margin-top:8px;"
               hide-info/>
-    <div slot="content">
+    <template #content>
       <span class="done-label">{{doneItemsCount}}</span> {{$t('statusBar.done')}} |
       <span class="pending-label">{{pendingItemsCount}}</span> {{$t('statusBar.pending')}} |
       <span :class="{'done-label': progressCount === 100 }">{{progressCount}}%</span> {{$t('statusBar.done')}}
-    </div>
+    </template>
   </Tooltip>
 </template>
 

@@ -1,5 +1,5 @@
 <template>
-  <Modal :value="isVisible"
+  <Modal :model-value="isVisible"
          @on-visible-change="visibleChange"
   >
     <div>
@@ -24,15 +24,19 @@
 
     </div>
 
-    <div slot="header" class="header">
-      <Icon type="ios-search"
-            size="20"/>
-      {{$t('modals.find_item')}}...
-    </div>
+    <template #header>
+      <div class="header">
+        <Icon type="ios-search"
+              size="20"/>
+        {{$t('modals.find_item')}}...
+      </div>
+    </template>
 
-    <div slot="footer" class="footer">
-      <Button type="text" size="large" @click="closeModal">{{$t('common.close')}}</Button>
-    </div>
+    <template #footer>
+      <div class="footer">
+        <Button type="text" size="large" @click="closeModal">{{$t('common.close')}}</Button>
+      </div>
+    </template>
   </Modal>
 </template>
 

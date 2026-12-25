@@ -4,13 +4,13 @@ import fs from 'fs';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import lodashId from 'lodash-id';
 import shortid from 'shortid';
-import { DiffPatcher } from 'jsondiffpatch';
+import { create as createDiffPatcher } from 'jsondiffpatch/with-text-diffs';
 import { openSharedDatabase, FILE_UNAVAILABLE } from './sharedDatabase';
 
 // Error message when saving into a board that no longer exists.
 export const BOARD_MISSING = 'BACKLOG_BOARD_MISSING';
 
-const jsDiff = new DiffPatcher({
+const jsDiff = createDiffPatcher({
   objectHash: (obj) => obj.id,
 });
 

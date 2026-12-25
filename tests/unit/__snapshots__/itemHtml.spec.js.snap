@@ -1,0 +1,97 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`itemHtml > renders HTML 1`] = `
+"<p>&lt;script&gt;alert(1)&lt;/script&gt; &lt;b&gt;x&lt;/b&gt;</p>
+"
+`;
+
+exports[`itemHtml > renders a Markdown link 1`] = `
+"<p><a href="https://example.com/page">link</a></p>
+"
+`;
+
+exports[`itemHtml > renders a bare address 1`] = `
+"<p>see <span class='link' title="https://example.com/a/b?c=d&amp;e=f">example.com</span> now</p>
+"
+`;
+
+exports[`itemHtml > renders a dangerous link 1`] = `
+"<p>[link](javascript:alert(1))</p>
+"
+`;
+
+exports[`itemHtml > renders a line break 1`] = `
+"<p>one<br>
+two</p>
+"
+`;
+
+exports[`itemHtml > renders a list 1`] = `
+"<p>A list:</p>
+<ul>
+<li>first</li>
+<li>second</li>
+</ul>
+"
+`;
+
+exports[`itemHtml > renders a numbered list 1`] = `
+"<ol>
+<li>first</li>
+<li>second</li>
+</ol>
+"
+`;
+
+exports[`itemHtml > renders a table 1`] = `
+"<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+"
+`;
+
+exports[`itemHtml > renders a title 1`] = `
+"<h1>Title</h1>
+<p>text</p>
+"
+`;
+
+exports[`itemHtml > renders an address in brackets 1`] = `
+"<p><a href="https://example.com/page">https://example.com/page</a></p>
+"
+`;
+
+exports[`itemHtml > renders an emoji and accents 1`] = `
+"<p>Été 😀 “quoted”</p>
+"
+`;
+
+exports[`itemHtml > renders an unclosed emphasis 1`] = `
+"<p>2 * 3 * 4 and snake_case_name</p>
+"
+`;
+
+exports[`itemHtml > renders bold and italic 1`] = `
+"<p>A <strong>bold</strong> and <em>italic</em> text</p>
+"
+`;
+
+exports[`itemHtml > renders code 1`] = `
+"<p><code>a &lt; b</code></p>
+<pre><code>x = 1
+</code></pre>
+"
+`;
+
+exports[`itemHtml > renders no text 1`] = `""`;

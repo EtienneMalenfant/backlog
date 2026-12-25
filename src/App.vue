@@ -47,7 +47,7 @@
 </script>
 
 <style>
-  @import 'animate.css';
+  @import 'animate.css/animate.compat.css';
 
   * {
     box-sizing: border-box;

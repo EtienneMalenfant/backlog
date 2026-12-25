@@ -92,17 +92,12 @@
 
 <script>
   import ActionButtons from './ActionButtons.vue';
-  import MarkdownIt from 'markdown-it';
+  import {itemHtml} from './../../../itemHtml';
   import BoardItemCalendar from './BoardItemCalendar.vue';
   import keyShortcutMixin from './../../../keyShortcutStringMixin';
   import EmojiPicker from './../EmojiPicker.vue';
   import EmojiButton from './EmojiButton.vue';
   import AutosizeTextarea from './../../AutosizeTextarea.vue';
-
-
-  const md = new MarkdownIt({
-    breaks: true
-  });
 
   export default {
     name: 'board-item',
@@ -280,11 +275,7 @@
         return this.$store.state.settings.itemCreationDate;
       },
       textWithLink () {
-        return md.render(this.text).autoLink({
-          callback: function (url) {
-            return `<span class='link' title="${url}">${url.split('/')[2]}</span>`;
-          }
-        });
+        return itemHtml(this.text);
       }
     }
   };

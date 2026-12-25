@@ -15,7 +15,6 @@ import {
   Switch,
   Tooltip,
 } from 'view-ui-plus';
-import 'autolink-js';
 import store from './store';
 import eventBus from './eventBus';
 import {shortkeyDirective} from './shortkey';

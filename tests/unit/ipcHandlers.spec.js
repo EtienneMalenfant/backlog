@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -220,6 +220,198 @@ describe('ipcHandlers', () => {
     expect(parseFile().appSettings.keyBindings.newItemFocus.win).to.eql(['alt', 'x']);
     call('db:settings:setupKeyBindings');
     expect(parseFile().appSettings.keyBindings).to.eql(defaults);
+  });
+
+  // the server that receives these changes is not in this repository: their format must not change
+  describe('changes recorded for the sync', () => {
+    const LONG = 'A text of more than sixty characters is compared word by word, not replaced as a whole.';
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-02T03:04:05Z') });
+      edit((state) => {
+        Object.assign(state.appSettings, { token: 't', username: 'u' });
+        state.boards[0].items[0].text = LONG;
+      });
+      checkForOutsideChanges(sender);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('of a new item', () => {
+      const { id } = call('db:boards:addItemToEnd', 'a', 'new');
+      expect(JSON.parse(readFile().replaceAll(id, 'new-id')).syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "3": [
+                  {
+                    "created": "2026-01-02T03:04:05.000Z",
+                    "id": "new-id",
+                    "isDone": false,
+                    "offline": true,
+                    "text": "new",
+                    "updated": "2026-01-02T03:04:05.000Z",
+                  },
+                ],
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of an item added first', () => {
+      const { id } = call('db:boards:addItemToBegin', 'a', 'new');
+      expect(JSON.parse(readFile().replaceAll(id, 'new-id')).syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "0": [
+                  {
+                    "created": "2026-01-02T03:04:05.000Z",
+                    "id": "new-id",
+                    "isDone": false,
+                    "offline": true,
+                    "text": "new",
+                    "updated": "2026-01-02T03:04:05.000Z",
+                  },
+                ],
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of a moved item', () => {
+      call('db:boards:changeItemsOrder', 'a', { oldIndex: 2, newIndex: 0 });
+      expect(parseFile().syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "_2": [
+                  "",
+                  0,
+                  3,
+                ],
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of a removed item', () => {
+      call('db:items:removeItem', 'a', '2');
+      expect(parseFile().syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "_1": [
+                  {
+                    "id": "2",
+                    "isDone": false,
+                    "text": "item 2",
+                  },
+                  0,
+                  0,
+                ],
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of a short text', () => {
+      call('db:items:changeItemValue', 'a', '2', 'other');
+      expect(parseFile().syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "1": {
+                  "text": [
+                    "item 2",
+                    "other",
+                  ],
+                  "updated": [
+                    "2026-01-02T03:04:05.000Z",
+                  ],
+                },
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of a long text', () => {
+      call('db:items:changeItemValue', 'a', '1', LONG.replace('sixty', '60').replace('whole', 'unit'));
+      expect(parseFile().syncQueue).toMatchInlineSnapshot(`
+        [
+          {
+            "boardId": "a",
+            "delta": {
+              "items": {
+                "0": {
+                  "text": [
+                    "@@ -17,13 +17,10 @@
+         han 
+        -sixty
+        +60
+          cha
+        @@ -75,10 +75,9 @@
+         s a 
+        -whole
+        +unit
+         .
+        ",
+                    0,
+                    2,
+                  ],
+                  "updated": [
+                    "2026-01-02T03:04:05.000Z",
+                  ],
+                },
+                "_t": "a",
+              },
+            },
+            "updated": "2026-01-02T03:04:05.000Z",
+          },
+        ]
+      `);
+    });
+
+    it('of the list of boards', () => {
+      call('db:boards:renameBoard', 'a', 'Renamed');
+      expect(parseFile().syncQueue).toMatchInlineSnapshot(`
+        [
+          "all",
+        ]
+      `);
+    });
   });
 
   it('imports boards with their items', () => {

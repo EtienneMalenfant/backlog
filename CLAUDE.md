@@ -22,7 +22,7 @@ npm run test:e2e -- items  # only the files whose name contains "items"
 
 Specs run in Vitest with jsdom. Those that import `electron`, directly or not, get `tests/unit/electronStub.js` instead (aliased in `vitest.config.mjs`).
 
-The Electron binary is downloaded the first time Electron runs, not by `npm install`.
+The `electron` package no longer downloads its binary when installed, and `npm run serve` fails without it (`Electron uninstall`), so the `postinstall` script of `package.json` does it.
 
 ## Trying changes in the real app
 

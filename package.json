@@ -10,6 +10,7 @@
     "url": "https://github.com/czytelny/backlog.git"
   },
   "scripts": {
+    "postinstall": "install-electron",
     "build": "electron-vite build && electron-builder",
     "serve": "electron-vite dev",
     "lint": "eslint --fix .",

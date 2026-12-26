@@ -13,18 +13,30 @@
   import GlobalKeybindings from "./components/GlobalKeyBindings.vue";
   import cloudMixin from "./cloudMixin";
 
+  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+
   export default {
     name: "backlog",
     components: {GlobalKeybindings, TopBar, MainPage},
     mixins: [cloudMixin],
+    data() {
+      return {
+        systemDark: systemTheme.matches,
+      };
+    },
     created() {
+      systemTheme.addEventListener("change", this.updateSystemTheme);
       this.$store.dispatch("setupKeyBindings");
       this.$store.dispatch("fetchRawBoards");
       this.applyTheme();
     },
+    beforeUnmount() {
+      systemTheme.removeEventListener("change", this.updateSystemTheme);
+    },
     computed: {
       darkTheme() {
-        return this.$store.state.settings.darkTheme;
+        const {theme} = this.$store.getters;
+        return theme === "system" ? this.systemDark : theme === "dark";
       }
     },
     watch: {
@@ -35,6 +47,9 @@
       }
     },
     methods: {
+      updateSystemTheme({matches}) {
+        this.systemDark = matches;
+      },
       applyTheme() {
         if (this.darkTheme) {
           document.body.classList.add('dark-theme');

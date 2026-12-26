@@ -9,7 +9,6 @@ import settings from '@/store/modules/settings';
 import DatabaseLocation from '@/components/modals/settings/DatabaseLocation.vue';
 import GeneralSettings from '@/components/modals/settings/GeneralSettings.vue';
 import SettingsModal from '@/components/modals/settings/SettingsModal.vue';
-import UpdatesCheckSettings from '@/components/modals/settings/UpdatesCheckSettings.vue';
 import KeyMapModal from '@/components/modals/keyBindings/KeyMapModal.vue';
 import LanguageModal from '@/components/modals/LanguageModal.vue';
 
@@ -52,7 +51,6 @@ describe('settings', () => {
       dbLocation: '/other/computer/backlog.json',
       darkTheme: false,
       itemCreationDate: true,
-      showUpdates: true,
       language: 'en',
       keyBindings: {},
       token: '',
@@ -136,9 +134,7 @@ describe('settings', () => {
   });
 
   [
-    ['darkTheme', GeneralSettings, 0, ['success', 'modals.setting_updated']],
-    ['itemCreationDate', GeneralSettings, 1, ['success', 'modals.setting_updated']],
-    ['showUpdates', UpdatesCheckSettings, 0, null],
+    ['itemCreationDate', GeneralSettings, 0, ['success', 'modals.setting_updated']],
   ].forEach(([name, component, index, message]) => {
     describe(`${name} checkbox`, () => {
       let wrapper;
@@ -177,6 +173,60 @@ describe('settings', () => {
         expect(input().checked).to.equal(before);
         expect(messages).to.deep.equal([]);
       });
+    });
+  });
+
+  describe('theme', () => {
+    let wrapper;
+    const selected = () => wrapper.findAll('.theme-button')
+      .filter((button) => button.attributes('aria-pressed') === 'true')
+      .map((button) => button.attributes('data-theme'));
+    const load = async (saved) => {
+      delete file.darkTheme;
+      Object.assign(file, saved);
+      await store.dispatch('fetchSettings');
+      wrapper = mountWith(GeneralSettings);
+    };
+    const choose = async (theme) => {
+      await wrapper.find(`[data-theme="${theme}"]`).trigger('click');
+      await flush();
+    };
+
+    [
+      ['system by default', {}, 'system'],
+      ['dark when the old checkbox was checked', { darkTheme: true }, 'dark'],
+      ['light when the old checkbox was unchecked', { darkTheme: false }, 'light'],
+      ['the chosen one, whatever the old checkbox was', { darkTheme: true, theme: 'system' }, 'system'],
+      ['system when the saved value is unknown', { theme: 'sepia' }, 'system'],
+    ].forEach(([title, saved, expected]) => {
+      it(`is ${title}`, async () => {
+        await load(saved);
+        expect(store.getters.theme).to.equal(expected);
+        expect(selected()).to.deep.equal([expected]);
+      });
+    });
+
+    it('changes and reports it once saved', async () => {
+      await load({});
+      await choose('dark');
+      expect(writes).to.deep.equal([['updateAppSettings', { theme: 'dark' }]]);
+      expect(selected()).to.deep.equal(['dark']);
+      expect(messages).to.deep.equal([['success', 'modals.setting_updated']]);
+    });
+
+    it('saves nothing when the selected theme is chosen again', async () => {
+      await load({ theme: 'dark' });
+      await choose('dark');
+      expect(writes).to.deep.equal([]);
+      expect(messages).to.deep.equal([]);
+    });
+
+    it('stays the same after a failed save', async () => {
+      await load({ theme: 'light' });
+      onSave = failSave;
+      await choose('dark');
+      expect(selected()).to.deep.equal(['light']);
+      expect(messages).to.deep.equal([]);
     });
   });
 

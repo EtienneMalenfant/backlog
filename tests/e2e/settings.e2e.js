@@ -9,14 +9,45 @@ const boards = () => [
 const openSettings = (page) => page.locator('.menu-actions-row .action-icon').last().click();
 const option = (page, text) => page.locator('.ivu-checkbox-wrapper', { hasText: text });
 
-test('turns dark mode on and off', async () => {
+test('changes the theme and keeps it', async () => {
   await withApp({ boards: boards() }, async ({ page, read }) => {
+    const body = page.locator('body');
+    const button = (name) => page.locator('.theme-button', { hasText: name });
     await openSettings(page);
-    await option(page, 'Dark Mode').click();
+    await expect(button('System')).toHaveAttribute('aria-pressed', 'true');
+
+    await button('Dark').click();
+    await expect(body).toHaveClass(/dark-theme/);
+    await expect.poll(() => read().appSettings.theme).toBe('dark');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await button('Light').click();
+    await expect(body).not.toHaveClass(/dark-theme/);
+    await expect.poll(() => read().appSettings.theme).toBe('light');
+  });
+});
+
+test('follows the theme of the desktop', async () => {
+  await withApp({ boards: boards() }, async ({ page }) => {
+    const body = page.locator('body');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(body).toHaveClass(/dark-theme/);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(body).not.toHaveClass(/dark-theme/);
+  });
+});
+
+test('keeps the dark mode chosen in an older version', async () => {
+  await withApp({ boards: boards(), settings: { darkTheme: true } }, async ({ page }) => {
     await expect(page.locator('body')).toHaveClass(/dark-theme/);
-    await expect.poll(() => read().appSettings.darkTheme).toBe(true);
-    await option(page, 'Dark Mode').click();
-    await expect(page.locator('body')).not.toHaveClass(/dark-theme/);
+  });
+});
+
+test('shows no cloud button and no updates section', async () => {
+  await withApp({ boards: boards() }, async ({ page }) => {
+    await expect(page.locator('.menu-actions-row .action-icon')).toHaveCount(2);
+    await openSettings(page);
+    await expect(page.locator('.theme-button')).toHaveCount(3);
+    await expect(page.getByText('Updates', { exact: true })).toHaveCount(0);
   });
 });
 

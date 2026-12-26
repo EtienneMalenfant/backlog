@@ -9,45 +9,6 @@
         </span>
     </Tooltip>
 
-    <Tooltip :content="$t('menu.synchronization')"
-             placement="bottom"
-             v-if="showIsSyncing"
-             :transfer="true"
-             class="tooltip-height">
-      <CloudSyncIcon class="action-icon"/>
-    </Tooltip>
-
-    <Tooltip :content="$t('menu.cloud_not_connected')"
-             placement="bottom"
-             v-if="showNotConnectedIcon"
-             :transfer="true"
-             class="tooltip-height">
-      <img src="./../../assets/icon/cloud_unset.svg"
-           @click="showCloudModal"
-           alt="Cloud - not connected"
-           class="action-icon"/>
-    </Tooltip>
-
-    <Tooltip :content="$t('menu.cloud_connected')"
-             placement="bottom"
-             v-if="showConnectedIcon"
-             :transfer="true"
-             class="tooltip-height">
-      <img src="./../../assets/icon/cloud_connected.svg"
-           @click="showCloudModal"
-           class="action-icon"/>
-    </Tooltip>
-
-    <Tooltip :content="$t('menu.cloud_connection_error')"
-             placement="bottom"
-             v-if="showConnectionErrorIcon"
-             :transfer="true"
-             class="tooltip-height">
-      <img src="./../../assets/icon/cloud_error.svg"
-           @click="showCloudModal"
-           class="action-icon"/>
-    </Tooltip>
-
     <Tooltip :content="$t('menu.app_settings')"
              placement="bottom"
              :transfer="true"
@@ -61,34 +22,11 @@
 
 <script>
   import keyShortcutMixin from "./../../keyShortcutStringMixin";
-  import CloudSyncIcon from "./../../assets/icon/CloudSyncIcon.vue";
 
   export default {
     name: "MenuActionsRow",
     mixins: [keyShortcutMixin],
-    components: {CloudSyncIcon},
     computed: {
-      showNotConnectedIcon() {
-        return !this.hasToken && !this.connectionError && !this.showIsSyncing;
-      },
-      showConnectedIcon() {
-        return this.hasToken && !this.connectionError && !this.showIsSyncing;
-      },
-      showConnectionErrorIcon() {
-        return this.connectionError && !this.showIsSyncing;
-      },
-      showIsSyncing() {
-        return this.isSyncing;
-      },
-      isSyncing() {
-        return this.$store.state.cloud.syncInProgress;
-      },
-      connectionError() {
-        return this.$store.state.cloud.connectionError || this.$store.state.cloud.syncError;
-      },
-      hasToken() {
-        return !!this.$store.state.cloud.token;
-      },
       keymapShortcutString() {
         return `${this.$t('menu.keymap')} - ${this.shortcutString("showKeymap")}`;
       }
@@ -99,9 +37,6 @@
       },
       showSettingsModal() {
         this.$store.dispatch("showSettingsModal");
-      },
-      showCloudModal() {
-        this.$store.dispatch("showCloudModal");
       }
     }
   };

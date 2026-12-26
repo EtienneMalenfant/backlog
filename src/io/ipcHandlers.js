@@ -52,7 +52,6 @@ function createDefaults() {
       itemCreationDate: true,
       keyBindings: copyDefaultKeyBindings(),
       prependNewItems: true,
-      showUpdates: true,
       token: '',
       username: '',
       wasImported: false,

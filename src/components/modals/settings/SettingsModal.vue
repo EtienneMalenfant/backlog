@@ -21,8 +21,6 @@
       {{$t('modals.change_app_lang')}}
     </Button>
 
-    <updates-check-settings/>
-
     <h2>
       {{$t('modals.data')}}
     </h2>
@@ -54,14 +52,12 @@
 <script>
   import boardsRepository from "@/repositories/boardsRepository";
   import GeneralSettings from "./GeneralSettings.vue";
-  import UpdatesCheckSettings from "./UpdatesCheckSettings.vue";
   import DatabaseLocation from "./DatabaseLocation.vue";
 
   export default {
     name: "settings-modal",
     components: {
       DatabaseLocation,
-      UpdatesCheckSettings,
       GeneralSettings,
     },
     computed: {

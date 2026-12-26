@@ -44,7 +44,6 @@ function makeState({ boards, activeBoard = boards[0].id, settings }) {
       itemCreationDate: true,
       keyBindings: KEY_BINDINGS,
       prependNewItems: true,
-      showUpdates: true,
       token: '',
       username: '',
       wasImported: false,

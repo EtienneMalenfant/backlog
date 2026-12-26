@@ -1,9 +1,7 @@
 <template>
   <div>
     <div class="row">
-      <Checkbox :key="failedSaves" v-model="darkTheme">
-        {{$t('modals.dark_mode')}}
-      </Checkbox>
+      <theme-setting @change="saveSetting('setTheme', $event)"/>
     </div>
     <div class="row">
       <Checkbox :key="failedSaves" v-model="itemCreationDate">
@@ -14,21 +12,15 @@
 </template>
 
 <script>
+  import ThemeSetting from './ThemeSetting.vue';
 
   export default {
     name: 'GeneralSettings',
+    components: {ThemeSetting},
     computed: {
-      // redraws the checkboxes with the saved values after a failed save
+      // redraws the checkbox with the saved value after a failed save
       failedSaves () {
         return this.$store.state.reload.failedSaves;
-      },
-      darkTheme: {
-        get () {
-          return this.$store.state.settings.darkTheme;
-        },
-        set (val) {
-          this.saveSetting('setDarkTheme', val);
-        }
       },
       itemCreationDate: {
         get () {

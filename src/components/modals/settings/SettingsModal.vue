@@ -17,9 +17,13 @@
       </div>
     </div>
 
+    <h2>
+      {{$t('modals.general_settings')}}
+    </h2>
     <Button @click="changeLanguage" icon="md-globe">
       {{$t('modals.change_app_lang')}}
     </Button>
+    <general-settings/>
 
     <h2>
       {{$t('modals.data')}}
@@ -35,11 +39,6 @@
     >
       {{$t('modals.import_backup')}}
     </Button>
-
-    <h2>
-      {{$t('modals.general_settings')}}
-    </h2>
-    <general-settings/>
 
     <template #footer>
       <Button size="large" @click="closeModal">

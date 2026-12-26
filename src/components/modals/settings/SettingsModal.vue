@@ -6,42 +6,39 @@
          :okText="$t('common.add')"
          :scrollable="true"
   >
-    <div class="row title-row">
+    <div class="settings">
       <div class="title">
         <h2>Backlog</h2>
         <h6>v{{currentVersion}}</h6>
       </div>
-      <div class="address"
-           @click="open('http://www.backlog.cloud')">
-        <a href="#">www.backlog.cloud</a>
+
+      <h2>
+        {{$t('modals.general_settings')}}
+      </h2>
+      <div>
+        <Button @click="changeLanguage" icon="md-globe">
+          {{$t('modals.change_app_lang')}}
+        </Button>
+      </div>
+      <general-settings/>
+
+      <h2>
+        {{$t('modals.data')}}
+      </h2>
+      <database-location/>
+      <div class="buttons">
+        <Button @click="createBackup"
+                icon="ios-download-outline"
+        >
+          {{$t('modals.create_backup')}}
+        </Button>
+        <Button @click="importBackup"
+                icon="ios-arrow-round-up"
+        >
+          {{$t('modals.import_backup')}}
+        </Button>
       </div>
     </div>
-
-    <Button @click="changeLanguage" icon="md-globe">
-      {{$t('modals.change_app_lang')}}
-    </Button>
-
-    <updates-check-settings/>
-
-    <h2>
-      {{$t('modals.data')}}
-    </h2>
-    <database-location/>
-    <Button @click="createBackup"
-            icon="ios-download-outline"
-    >
-      {{$t('modals.create_backup')}}
-    </Button>
-    <Button @click="importBackup"
-            icon="ios-arrow-round-up"
-    >
-      {{$t('modals.import_backup')}}
-    </Button>
-
-    <h2>
-      {{$t('modals.general_settings')}}
-    </h2>
-    <general-settings/>
 
     <template #footer>
       <Button size="large" @click="closeModal">
@@ -54,14 +51,12 @@
 <script>
   import boardsRepository from "@/repositories/boardsRepository";
   import GeneralSettings from "./GeneralSettings.vue";
-  import UpdatesCheckSettings from "./UpdatesCheckSettings.vue";
   import DatabaseLocation from "./DatabaseLocation.vue";
 
   export default {
     name: "settings-modal",
     components: {
       DatabaseLocation,
-      UpdatesCheckSettings,
       GeneralSettings,
     },
     computed: {
@@ -76,9 +71,6 @@
       return {};
     },
     methods: {
-      open(link) {
-        window.electronAPI.shell.openExternal(link);
-      },
       changeLanguage() {
         this.$store.dispatch("showLanguageModal");
       },
@@ -163,35 +155,28 @@
 </script>
 
 <style scoped>
-  h2 {
-    margin-top: 16px;
+  /* the same space between all lines, including those of the components inside */
+  .settings {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
 
-  .row.title-row {
-    border-bottom: 1px solid var(--border-lighter);
-    padding-bottom: 10px;
-    margin-bottom: 20px;
-    font-size: 1.5em;
+  .settings > h2 {
+    margin-top: 10px;
   }
 
   .title {
     display: flex;
     justify-content: center;
     align-items: baseline;
+    border-bottom: 1px solid var(--border-lighter);
+    padding-bottom: 14px;
+    font-size: 1.5em;
   }
 
-  .address {
-    text-align: center;
-    font-size: .5em;
-    cursor: pointer;
+  .buttons {
+    display: flex;
+    gap: 8px;
   }
-
-  h4 {
-    margin: 5px 0;
-  }
-
-  .row {
-    margin: 7px 0;
-  }
-
 </style>

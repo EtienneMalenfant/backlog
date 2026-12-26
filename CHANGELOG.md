@@ -2,8 +2,13 @@
 
 ## Next release
 
+### New Features
+- The theme can be light, dark or the same as the system, which is the default
+
 ### Improvements
 - Changes made on another computer sharing the same backlog file now show up without a restart and are no longer overwritten
+- Clearer settings window, with the general settings first and even spacing
+- Removed the cloud button and the updates section, which did not work
 
 ### Fixes
 - Items dragged while some are hidden or filtered out now land where they were dropped

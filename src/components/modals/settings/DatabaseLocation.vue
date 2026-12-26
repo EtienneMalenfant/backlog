@@ -1,5 +1,5 @@
 <template>
-  <div class="db-location">
+  <div>
     <div>{{$t('modals.database_location')}}</div>
     <Input v-model="dbLocation" disabled="disabled"/>
   </div>
@@ -26,9 +26,3 @@
     }
   };
 </script>
-
-<style scoped>
-  .db-location {
-    margin-bottom: 15px;
-  }
-</style>

@@ -56,28 +56,26 @@ const SCENES = {
   },
   noResult: (page) => page.locator('.findItem').fill('xyz'),
   keymap: (page) => action(page, 0),
-  cloud: (page) => action(page, 1),
-  settings: (page) => action(page, 2),
+  settings: (page) => action(page, 1),
   language: async (page) => {
-    await action(page, 2);
+    await action(page, 1);
     await page.getByText('Change application language').click();
   }
 };
 
-async function take(folder, name, darkTheme) {
-  await withApp({ boards: boards(), settings: { darkTheme } }, async (app) => {
+async function take(folder, name, theme) {
+  await withApp({ boards: boards(), settings: { theme } }, async (app) => {
     await app.page.setViewportSize({ width: 1000, height: 800 });
     await SCENES[name](app.page);
     // delays before tooltips and menus, which are not animations yet
     await app.page.waitForTimeout(400);
-    const theme = darkTheme ? 'dark' : 'light';
     const taken = await app.screenshot(`screens-${theme}-${name}`);
     fs.renameSync(taken, path.join(folder, `${name}-${theme}.png`));
   });
 }
 
 async function takeAll(folder) {
-  const left = Object.keys(SCENES).flatMap((name) => [[name, false], [name, true]]);
+  const left = Object.keys(SCENES).flatMap((name) => [[name, 'light'], [name, 'dark']]);
   const worker = async () => {
     while (left.length) await take(folder, ...left.pop());
   };

@@ -34,9 +34,6 @@ const state = {
     isVisible: false,
     currentVersion: version,
   },
-  update: {
-    isVisible: false,
-  },
   language: {
     isVisible: false,
   },
@@ -66,9 +63,6 @@ const mutations = {
   },
   HIDE_SETTINGS(state) {
     state.settings.isVisible = false;
-  },
-  HIDE_UPDATE_MODAL(state) {
-    state.update.isVisible = false;
   },
   SET_DUPLICATE_BOARD_NAME(state, val) {
     state.duplicateBoard.name = val;
@@ -113,9 +107,6 @@ const mutations = {
   SHOW_SETTINGS(state) {
     state.settings.isVisible = true;
   },
-  SHOW_UPDATE_MODAL(state) {
-    state.update.isVisible = true;
-  },
   SHOW_LANGUAGE_MODAL(state) {
     state.language.isVisible = true;
   },
@@ -148,9 +139,6 @@ const actions = {
   },
   hideSettingsModal({commit}) {
     commit("HIDE_SETTINGS");
-  },
-  hideUpdateModal({commit}) {
-    commit("HIDE_UPDATE_MODAL");
   },
   resetNewBoardName({commit}) {
     commit("SET_NEW_BOARD_NAME", "");
@@ -196,9 +184,6 @@ const actions = {
   },
   showLanguageModal({commit}) {
     commit("SHOW_LANGUAGE_MODAL");
-  },
-  showUpdateModal({commit}) {
-    commit("SHOW_UPDATE_MODAL");
   },
 };
 

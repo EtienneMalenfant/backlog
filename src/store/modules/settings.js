@@ -1,5 +1,7 @@
 import settingsRepository from './../../repositories/settingsRepository';
 
+export const THEMES = ['light', 'dark', 'system'];
+
 const state = {
   wasImported: true,
   itemCreationDate: true,
@@ -7,8 +9,9 @@ const state = {
   stickBoardsOnTop: false,
   markdownMode: true,
   dbLocation: '',
-  darkTheme: false,
-  showUpdates: true,
+  theme: undefined,
+  // saved by older versions, only read when no theme was chosen since
+  darkTheme: undefined,
   keyBindings: settingsRepository.keyBindings,
   token: '',
   username: '',
@@ -36,6 +39,14 @@ const state = {
   ],
 };
 
+const getters = {
+  theme({theme, darkTheme}) {
+    if (THEMES.includes(theme)) return theme;
+    if (typeof darkTheme === 'boolean') return darkTheme ? 'dark' : 'light';
+    return 'system';
+  },
+};
+
 const mutations = {
   SET_SETTINGS(state, settings) {
     state.keyBindings = {...state.keyBindings, ...settings.keyBindings};
@@ -45,14 +56,11 @@ const mutations = {
   SET_DB_LOCATION(state, newDbLocation) {
     state.dbLocation = newDbLocation;
   },
-  SET_DARK_THEME(state, val) {
-    state.darkTheme = val;
+  SET_THEME(state, val) {
+    state.theme = val;
   },
   SET_ITEM_CREATION_DATE(state, val) {
     state.itemCreationDate = val;
-  },
-  SET_SHOW_UPDATES(state, val) {
-    state.showUpdates = val;
   },
   SET_LANGUAGE(state, val) {
     state.language = val;
@@ -71,17 +79,13 @@ const actions = {
   setDbLocation({commit}, dbLocation) {
     commit('SET_DB_LOCATION', dbLocation);
   },
-  async setDarkTheme({commit}, darkTheme) {
-    await settingsRepository.updateAppSettings({darkTheme});
-    commit('SET_DARK_THEME', darkTheme);
+  async setTheme({commit}, theme) {
+    await settingsRepository.updateAppSettings({theme});
+    commit('SET_THEME', theme);
   },
   async setItemCreationDate({commit}, itemCreationDate) {
     await settingsRepository.updateAppSettings({itemCreationDate});
     commit('SET_ITEM_CREATION_DATE', itemCreationDate);
-  },
-  async setShowUpdates({commit}, showUpdates) {
-    await settingsRepository.updateAppSettings({showUpdates});
-    commit('SET_SHOW_UPDATES', showUpdates);
   },
   async setupKeyBindings() {
     const hasKeyBindings = await settingsRepository.hasKeyBindingsProperty();
@@ -110,6 +114,7 @@ const actions = {
 
 export default {
   state,
+  getters,
   mutations,
   actions,
 };

@@ -1,13 +1,10 @@
 <template>
+  <!-- no element around the lines: SettingsModal spaces them -->
+  <theme-setting @change="saveSetting('setTheme', $event)"/>
   <div>
-    <div class="row">
-      <theme-setting @change="saveSetting('setTheme', $event)"/>
-    </div>
-    <div class="row">
-      <Checkbox :key="failedSaves" v-model="itemCreationDate">
-        {{$t('modals.show_creation_date_for_each_item')}}
-      </Checkbox>
-    </div>
+    <Checkbox :key="failedSaves" v-model="itemCreationDate">
+      {{$t('modals.show_creation_date_for_each_item')}}
+    </Checkbox>
   </div>
 </template>
 
@@ -48,9 +45,3 @@
     }
   };
 </script>
-
-<style scoped>
-  .row {
-    margin: 7px 0;
-  }
-</style>
